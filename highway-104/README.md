@@ -27,6 +27,7 @@ Lean also proves that the ant on an empty grid is on this highway from step 9,97
 8. [Limits](#limits)
 9. [How it was made](#how-it-was-made)
 10. [Folder layout](#folder-layout)
+11. [License](#license)
 
 ## The result
 
@@ -445,3 +446,7 @@ Paths are relative to this folder, `highway-104/`.
 | [`ADR.md`](ADR.md) | Design decisions. |
 | [`CLAUDE.md`](CLAUDE.md) | Notes for AI assistants that work on this folder. |
 | `evidence/` (not in git) | The 12,753 compressed proofs and the raw files of the earlier runs. Not published yet. |
+
+## License
+
+MIT, like the rest of this repository: see [LICENSE](../LICENSE).
