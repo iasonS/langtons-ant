@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
 from common import core  # noqa: E402
 
-SWEEP = os.environ.get('SWEEP_RL', os.path.join(common.ROOT, 'evidence', 'history', 'sat2', 'results', 'sweep_RL.jsonl'))
+SWEEP = os.environ.get('SWEEP_RL', os.path.join(common.ROOT, 'evidence', 'history', 'research', 'sat2', 'results', 'sweep_RL.jsonl'))
 
 
 def hardest(n):

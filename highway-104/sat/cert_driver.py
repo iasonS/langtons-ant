@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Resumable SAT certification driver. Usage: cert_driver.py [-j N] [--retry]
+"""Resumable SAT certification driver. Usage: cert_driver.py [-j N]
 For each case (decreasing P): emit CNF, cadical --lrat, cake_lpr, append TSV line."""
 import os, sys, subprocess, hashlib, time, threading, shutil
 from concurrent.futures import ThreadPoolExecutor

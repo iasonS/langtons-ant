@@ -1,8 +1,14 @@
 # PROOF.md — "rule RHO has a highway of period P" as a finite problem
 
-Second program, written without looking at the first one. Everything below is used by `core.py`.
+The argument behind the second program, `programs/core.py`, written without looking at the first one (`programs/enc.py`).
+It is written in the first person by the AI that wrote `core.py`.
+Everything below is used by `core.py`.
+The Lean proof (`lean/AntHighway/`) formalises sections 0 to 9, in the directions the theorem needs: the lemmas for
+any rule, the final theorems for RL. The table below says where, and where Lean takes a different step.
+Section 10 is not formalised.
 
 ## Contents
+- Where each part is formalised
 0. Conventions and definition
 1. Lemma 1: which periods and shifts are possible
 2. Lemma 2: turning the plane keeps the rule (mirroring does not)
@@ -15,9 +21,44 @@ Second program, written without looking at the first one. Everything below is us
 9. Remarks: finite seed, real ants, unused options, how this differs from the obvious road
 10. A second normal form (diagonal record), used for a second sweep
 
+## Where each part is formalised
+
+Files are in `lean/AntHighway/`. Names are in the namespace `AntHighway`; `Enc` and `EncSound` are sub-namespaces.
+
+| Section | Lean file | Names |
+|---|---|---|
+| 0. Definition (H1)-(H3) | `Defs.lean` | `dir`, `turnHead`, `visits`, `IsHighway`, `hTurn`; the real ant: `State`, `step`, `run`, `turnAt`, `EventuallyHighway` |
+| 1. Lemma 1 | `Basic.lean` | `IsHighway.even_P`, `IsHighway.shift_parity`, `IsHighway.shift_bound`, `mem_shifts` |
+| 2. Lemma 2 | `Rotate.lean` | `rot_dir`, `IsHighway.rotate`, `IsHighway.rotate_iter`, `hTurn_rotate_iter` |
+| 3. Lemma 3, S(P) | `Normal.lean`, `Rotate.lean`, `Basic.lean` | `InQ`, `rot`, `shifts`, `casesBelow104`; `exists_rot_inQ`; `casesBelow104_length` (12,051), `shifts_104_length` (702) |
+| 4. Lemma 4 | `Record.lean` | `IsHighway.shift_time`, `IsHighway.lower_far_back`, `IsHighway.exists_record` |
+| 5. Normal words; Theorem A, "=>" | `Normal.lean`, `NormalForm.lean` | `walkX`, `walkY`, `wq`, `wtau`, `wF`, `wB`, `wcol`, `IsNormalWord`; `IsHighway.normalWord` |
+| 5. Theorem A, "<=" | `Converse.lean` | `highway_of_normalWord` |
+| 5. Corollary (number of normal words) | not formalised | not needed |
+| 6. Region, start picture | `Encode.lean`, `EncodeSound/Word.lean` | `Enc.inXR`, `Enc.inYR`, `Enc.inReg`, `Enc.inCells`, `Enc.nextJ`; `EncSound.wq_inReg`, `EncSound.wF_eq_zero`, `EncSound.wB_of_nextJ_none`, `EncSound.wB_of_nextJ_some` |
+| 7. The CNF | `Encode.lean`, `Cnf.lean` | `encode` (families `Enc.famC1`, `famC2`, `famC3start`, `famWalkX`, `famRowsX`, `famWalkY`, `famRowsY`, `famC4start`, `famC4visit`, `famC5`, `famC6`), `Enc.decode`; `varE`, `varU`, `varT`, `blockClause` |
+| 7. Theorem B, "a normal word extends to a model" | `EncodeSound.lean`, `EncodeSound/Families.lean`, `EncodeSound/Generic.lean` | `encode_satisfiable`; `EncSound.famC1_sat` and the others (one `_sat` lemma per family), `EncSound.blockClause_sat` |
+| 7. Theorem B, "every model is a normal word, extended in one way" | not formalised | not needed; tested by `sat/tests/enum_models.py` and `sat/tests/compare_rules.py` |
+| 8. What a sweep proves | `Cert.lean`, `Main.lean` | `certCNF`, `certCases`, `CertFacts`; `rl_no_highway_below_104`, `rl_highway_104_is_classic`, `main_theorem` |
+| 8. The two known words at P = 104 | `Known.lean`, `Classic.lean` | `classicWord`, `knownWords`; `known_tau`, `known_normal`, `ClassicCheck.wB_diag` |
+| 9. Real ants | `RealAnt.lean` | `highway_of_eventually` |
+| 9. Finite seed | `RealAnt.lean`, `Main.lean` | `run_of_highway`; `rl_classic_exists` |
+| 10. Diagonal record | not formalised | used only for a second solver sweep |
+| The empty-grid ant (not a section here; README, "The result") | `Blank/Sim.lean`, `Blank/Check.lean`, `Blank.lean` | `BlankSim.BitState`, `BlankSim.rel_run`, `BlankSim.checkFrom_spec`, `BlankSim.kernel_check`; `BlankAux.highway_translate`, `BlankAux.follow`, `BlankAux.HB`; `blank`, `rl_blank_classic` |
+
+Where Lean takes a different step:
+
+- Section 5, the corollary (how many normal words): not formalised, not needed.
+- Section 7, Theorem B: Lean proves only that a normal word extends to a model. The converse is not needed.
+- Section 8, P = 104: Lean does not list all models. It uses one problem with the two known words blocked.
+- Section 9, real ants: the Lean proof uses an escape time in place of the bound t0 + (M+1) P.
+- The empty-grid ant is outside this argument. Lean runs a fast simulator in the kernel, then shows that the ant
+  follows the classic highway from step 9,977 on (`Blank.lean`).
+
 ## 0. Conventions and definition
 
-As in `lib/ant.js`: x grows right, y grows DOWN. Headings 0 up (0,-1), 1 right (1,0), 2 down (0,1), 3 left (-1,0);
+As in `lib/ant.js` (the simulator of the 22 Nov runs, kept in the evidence archive as `evidence/history/lib/ant.js`, not in git) and in
+`lean/AntHighway/Defs.lean`: x grows right, y grows DOWN. Headings 0 up (0,-1), 1 right (1,0), 2 down (0,1), 3 left (-1,0);
 d(h) is the unit vector of heading h. Turn R: h -> h+1 mod 4. Turn L: h -> h-1 mod 4.
 Rule RHO in {L,R}^n; colour c turns RHO[c].
 
@@ -184,6 +225,10 @@ of section 6 are necessary, so no forbidding clause fires). And (a)-(d) show the
 Consequence: blocking the (e,u) part of each model and asking again enumerates ALL normal words; "no model" means
 no normal word.
 
+Numbering. `core.py` numbers the variables in the order it creates them. The Lean `encode` numbers them by formula,
+with gaps (`ADR.md`, ADR-003); e_m, u_m, T_r get the same numbers in both (`Cnf.lean`). The two CNFs are equal up to
+renaming of the variables and the order of the clauses (`sat/tests/compare_core.py`, all 12,753 cases).
+
 ## 8. What a finished sweep proves, and what it rests on
 
 If the CNF of (RL, P, s) has no model for every even P in 2..102 and every s in S(P), then by Theorems A and B
@@ -191,22 +236,36 @@ RL has no highway of period < 104 (odd periods: Lemma 1). At P = 104 the list of
 grouped by cyclic class of the turn word, is the list of all highways of period 104 up to turning and phase;
 by the corollary a class with d = 1 shows up exactly |sy| times.
 
-Proved here (on paper): sections 1-7.
+Proved here (on paper): sections 1-7. Proved in Lean: the parts in the table at the top, enough for
+`main_theorem : (CertFacts → NoHighwayBelow104 ∧ Highway104IsClassic) ∧ ClassicExists`.
+
+The Lean proof uses P = 104 in a blocked form. At (104, (2,-2)) the CNF gets two extra clauses that forbid the two
+known words, and every one of the 702 problems at P = 104 has no model. So every highway of period 104 has one of the
+two known words as its normal word, and both read the classic turn word (`known_tau`).
+
 Computed: the solver's answers. They rest on
-- `core.py` building exactly the CNF of section 7 (tested against brute force and known highways, NOT formally
-  verified);
-- kissat answering correctly ("no model" answers are only as good as the solver unless a DRAT proof was checked;
-  "model" answers are re-checked by the definition and by the real ant, so they do not rest on the solver).
+- the CNF. In the Lean proof it is `encode` (`lean/AntHighway/Encode.lean`), and Lean proves the direction the
+  theorem needs: a normal word, with every other variable set to its meaning, satisfies every clause
+  (`encode_satisfiable`). It is the same CNF as `core.py`'s, up to renaming of the variables and the order of the
+  clauses, checked on all 12,753 cases by `sat/tests/compare_core.py`. (`core.py` itself is tested against brute
+  force and known highways, not formally verified.)
+- the "no model" answers. For the Lean proof, CaDiCaL wrote an LRAT proof for each of the 12,753 printed problems, and
+  cake_lpr, a verified checker, checked all of them (`sat/README.md`). The sweeps of 22 Nov used kissat, with the
+  "no model" answers checked by drat-trim (`history/README.md`). "Model" answers are re-checked by the definition and
+  by the real ant, so they do not rest on the solver.
 
 ## 9. Remarks
 
 **Finite seed.** A cell the ant visits at t >= 0 is q(r) + k s, k >= 0. It has a visit before time 0 only if
 q(r) + k s = q(r') - j s with j >= 1, so (k + j) s = q(r') - q(r) and k + j <= M. Finitely many cells: a highway
-can be started from a finite picture. `check.js` builds exactly this picture and runs the shared ant on it.
+can be started from a finite picture. `check.js` (22 Nov; kept in `evidence/history/research/sat2/`, not in git)
+builds exactly this picture and runs the shared ant on it. Lean: `run_of_highway`.
 
 **Real ants.** If a real ant on a finite picture satisfies (H1), (H2) for t >= t0, then for t >= t0 + (M+1) P the
 earlier visits to p(t) in the periodic extension are all at times >= t0 (a visit j periods back needs j <= M) and
 p(t) is outside the old debris, so the real colour is c(t): the periodic extension is a highway.
+Lean: `highway_of_eventually`. Its proof uses an escape time (after it, the ant never meets the old picture or the
+cells it visited before t0) in place of the bound t0 + (M+1) P.
 
 **Unused options.** `core.py` can add "ant is here" helper variables (`aux`) and forbidden-factor clauses on the
 turn word (`fmax`). Both were measured slower and are OFF in every run reported. They are not covered by section 7.
@@ -266,4 +325,7 @@ binary clauses.
 Checks specific to this form: `rec=(0,-2)` (same half-plane as the default, but through the general code path) gives
 the same words as the default on 4 cases; `validateD.py` (brute force, rules of 2..6 letters, P <= 24);
 `whitebox.py ... D` (random walks). The default `rec=(0,-1)` path is byte-identical to the encoder used for the main
-sweep (sha256 of 5 CNFs before and after the change).
+sweep (sha256 of 5 CNFs before and after the change). `validateD.py` and `whitebox.py` are 22 Nov scripts, kept in
+`evidence/history/research/sat2/`, not in git.
+
+This section is not formalised in Lean. It was used only for a second solver sweep (`history/README.md`, section 2).

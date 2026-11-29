@@ -40,7 +40,7 @@ Counters per panel and in the top strip: steps simulated, steps skipped. Control
 - Time-based, not frame-based (steps per second times frame time), so 60 Hz and 165 Hz behave the same.
 - Colours that tell things apart (the cell ramp and the three status tones: proved `#69a621`, repeat `#d861aa`, no highway `#259cde`, all pairs) are checked with the dataviz skill's `validate_palette.js` against `#0a0b0d` before use. The ant ramp passes for rules of up to 11 letters. Longer rules FAIL the script's step check (steps closer than 0.06 in lightness), and that includes two of the 28 start panels (12 letters, step 0.057). This is an open exception, not a pass.
 - Dark background `#0a0b0d`, text `#e8e6df`, muted `#8b8a84`.
-- Nothing in this repo names an email or another account.
+- No email addresses. Other people's accounts appear only as citations in `highway-104/`.
 
 ## Checking
 
@@ -70,18 +70,20 @@ The atlas tests (`cargo test --release -p atlas`) hold the picture rules: the ha
 ## highway-104
 
 The period-104 theorem: rule RL from any finite picture has no highway of period below 104, and
-only the classic one at 104. Front page `highway-104/README.md`; written argument `highway-104/PROOF.md`.
+only the classic one at 104. A second, independent proof: imfinn published the same theorem first.
+Front page `highway-104/README.md`; argument `highway-104/PROOF.md`; decisions `highway-104/ADR.md`.
+Detail (layout, commands, frozen-file sha256, rules): `highway-104/CLAUDE.md`.
 
 | Path | What |
 |---|---|
-| `highway-104/lean` | Lake project, Lean 4 v4.36.0 + Mathlib v4.36.0 (elan in `~/.elan/bin`, not on PATH). Library `AntHighway`, exe `emit`, `Check.lean` prints the axioms. |
+| `highway-104/lean` | Lake project, Lean 4 v4.36.0 + Mathlib v4.36.0 (elan in `~/.elan/bin`, not on PATH). Library `AntHighway`, exe `emit`, `Check.lean` prints both theorems and their axioms. |
 | `highway-104/lean/AntHighway/{Defs,Normal,Cnf,Known,Cert,Statements}.lean` | FROZEN definitions and statements. The claim rests on them; never edit. |
-| `highway-104/lean/AntHighway/*.lean` (the rest) | The proof. `Main.lean`: `main_theorem : (CertFacts → NoHighwayBelow104 ∧ Highway104IsClassic) ∧ ClassicExists`. |
-| `highway-104/sat` | `cert_driver.py` (per case: emit, CaDiCaL LRAT, cake_lpr), `results/cert.tsv` (sha256 of every checked file and proof), `tests/` (encoder = `programs/core.py` up to renaming). |
-| `highway-104/programs` | The two earlier Python encoders (22 Nov 2026). |
-| `highway-104/evidence/` | Not in git: kept proofs `proofs/*.lrat.zst` (5.5 GB) and the earlier runs `history/`. |
+| `highway-104/lean/AntHighway/Main.lean` | `main_theorem : (CertFacts → NoHighwayBelow104 ∧ Highway104IsClassic) ∧ ClassicExists`. |
+| `highway-104/lean/AntHighway/Blank.lean` (+ `Blank/`) | `rl_blank_classic`: the ant on the empty grid reads `classicWord` from step 9,977 on. Not frozen. |
+| `highway-104/sat`, `programs`, `history` | The cake_lpr record (`results/cert.tsv`), the earlier encoders, the earlier runs. |
+| `highway-104/evidence/` | Not in git, not published yet: kept proofs `proofs/*.lrat.zst` (5.5 GB) and the raw files of the earlier runs `history/`. |
 
-- Build: `cd highway-104/lean && lake exe cache get && lake build`, then `lake env lean Check.lean`: only `propext`, `Classical.choice`, `Quot.sound`.
+- Build: `cd highway-104/lean && lake exe cache get && lake build`, then `lake env lean Check.lean`: only `propext`, `Classical.choice`, `Quot.sound`, for both theorems.
 - No `sorry`, `native_decide`, `implemented_by`, `extern`, `unsafe` or `axiom` anywhere in `AntHighway`.
 - After ANY change to `Encode.lean`, `Cert.lean`, `Known.lean` or `Normal.lean`: re-run `sat/cert_driver.py` into a fresh `cert.tsv`. The checked text is tied to the code only by the sha256 column.
 - cake_lpr exits 0 even when it rejects: only stdout `s VERIFIED UNSAT` counts.
@@ -91,4 +93,4 @@ only the classic one at 104. Front page `highway-104/README.md`; written argumen
 
 Real-name account `iasonS`, its no-reply address (see the Git Rules in `~/CLAUDE.md`).
 Feature branch and pull request for every change.
-Nothing here mentions any other account or repo of the owner (citations of other people's published work in `highway-104/` are fine).
+Nothing here names another account or repository, except citations of published work in `highway-104/`.
