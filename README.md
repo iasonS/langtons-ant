@@ -107,3 +107,7 @@ cargo test --release
 ![a typed rule that is the same ant as RRL](shots/rust-same.png)
 
 </details>
+
+## License
+
+MIT. See [LICENSE](LICENSE).
