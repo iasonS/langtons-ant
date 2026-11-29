@@ -16,7 +16,9 @@ THIS FILE IS FROZEN.
 
 namespace AntHighway
 
+/-- A clause: a list of literals, true when one of them is true. -/
 abbrev Clause := List ℤ
+/-- A CNF formula: a list of clauses, true when every one of them is true. -/
 abbrev CNF := List Clause
 
 /-- The value of a literal under an assignment of the variables. -/
@@ -35,8 +37,10 @@ def varT (P r : ℕ) : ℕ := P + r + 1
 /-- The clause that forbids one choice of the bits: true iff some `e m` or `u m` (`m < M`)
 differs from the given lists. Same literals, same order as `block()` in the Python programs. -/
 def blockClause (P : ℕ) (eb ub : List Bool) : Clause :=
-  (List.range (P / 2)).map (fun m => if eb.getD m false then -((varE P m : ℕ) : ℤ) else ((varE P m : ℕ) : ℤ)) ++
-  (List.range (P / 2)).map (fun m => if ub.getD m false then -((varU P m : ℕ) : ℤ) else ((varU P m : ℕ) : ℤ))
+  (List.range (P / 2)).map (fun m =>
+      if eb.getD m false then -((varE P m : ℕ) : ℤ) else ((varE P m : ℕ) : ℤ)) ++
+  (List.range (P / 2)).map (fun m =>
+      if ub.getD m false then -((varU P m : ℕ) : ℤ) else ((varU P m : ℕ) : ℤ))
 
 /-- The largest variable that occurs. -/
 def maxVar (F : CNF) : ℕ := F.foldl (fun acc C => C.foldl (fun a l => max a l.natAbs) acc) 0

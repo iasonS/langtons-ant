@@ -42,35 +42,40 @@ theorem enc_injective : Function.Injective enc := by
 
 /-- The colours mod 2 as the bits of `g`, the position, the heading. -/
 structure BitState where
+  /-- The colours mod 2: bit `enc z` is the colour of `z` mod 2. -/
   g : ℕ
+  /-- The cell the ant stands on. -/
   pos : Cell
+  /-- The way the ant faces. -/
   head : Fin 4
 
 /-- The letter read: R (`true`) on an even colour. -/
 def bitLetter (S : BitState) : Bool := !S.g.testBit (enc S.pos)
 
+/-- One step: flip the bit under the ant, turn by the letter read, move one cell forward. -/
 def bitStep (S : BitState) : BitState :=
   { g := S.g ^^^ (1 <<< enc S.pos)
     pos := S.pos + dir (turnHead (bitLetter S) S.head)
     head := turnHead (bitLetter S) S.head }
 
+/-- The simulator state after `n` steps. -/
 def bitRun (S : BitState) : ℕ → BitState
   | 0 => S
   | n + 1 => bitStep (bitRun S n)
 
 /-- The blank grid, the ant at `(0,0)` heading up. -/
-def S0 : BitState := ⟨0, (0, 0), 0⟩
+def s0 : BitState := ⟨0, (0, 0), 0⟩
 
 theorem bitRun_succ' (S : BitState) : ∀ n : ℕ, bitRun S (n + 1) = bitRun (bitStep S) n
   | 0 => rfl
   | n + 1 => by
-    show bitStep (bitRun S (n + 1)) = bitStep (bitRun (bitStep S) n)
+    change bitStep (bitRun S (n + 1)) = bitStep (bitRun (bitStep S) n)
     rw [bitRun_succ' S n]
 
 theorem bitRun_add (S : BitState) (a : ℕ) : ∀ b : ℕ, bitRun S (a + b) = bitRun (bitRun S a) b
   | 0 => rfl
   | b + 1 => by
-    show bitStep (bitRun S (a + b)) = bitStep (bitRun (bitRun S a) b)
+    change bitStep (bitRun S (a + b)) = bitStep (bitRun (bitRun S a) b)
     rw [bitRun_add S a b]
 
 /-! ## The simulator represents the real ant -/
@@ -95,14 +100,14 @@ theorem rel_step {σ : State} {S : BitState} (hr : Rel σ S) : Rel (step RL σ) 
   have hb := turnR_of_rel hr
   obtain ⟨hp, hh, hg⟩ := hr
   refine ⟨?_, ?_, ?_⟩
-  · show σ.pos + dir (turnHead (RL.turnR (σ.grid σ.pos)) σ.head) = _
+  · change σ.pos + dir (turnHead (RL.turnR (σ.grid σ.pos)) σ.head) = _
     rw [hb, hp, hh]
     rfl
-  · show turnHead (RL.turnR (σ.grid σ.pos)) σ.head = _
+  · change turnHead (RL.turnR (σ.grid σ.pos)) σ.head = _
     rw [hb, hh]
     rfl
   · intro z
-    show (S.g ^^^ (1 <<< enc S.pos)).testBit (enc z) =
+    change (S.g ^^^ (1 <<< enc S.pos)).testBit (enc z) =
       decide (Function.update σ.grid σ.pos (σ.grid σ.pos + 1) z % 2 = 1)
     rw [Nat.testBit_xor, Nat.one_shiftLeft, Nat.testBit_two_pow, hg]
     by_cases hz : z = σ.pos
@@ -118,9 +123,9 @@ theorem rel_run {σ : State} {S : BitState} (hr : Rel σ S) : ∀ t : ℕ, Rel (
   | 0 => hr
   | t + 1 => rel_step (rel_run hr t)
 
-theorem rel_S0 : Rel ⟨fun _ => 0, (0, 0), 0⟩ S0 := by
+theorem rel_s0 : Rel ⟨fun _ => 0, (0, 0), 0⟩ s0 := by
   refine ⟨rfl, rfl, fun z => ?_⟩
-  simp [S0]
+  simp [s0]
 
 /-! ## A checker: the letters read along a stretch of the run -/
 

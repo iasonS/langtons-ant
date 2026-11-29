@@ -3,7 +3,8 @@ import AntHighway.Known
 /-!
 # Facts about the classic word and the two known normal words (proved by computation)
 
-Every fact is checked by the kernel (`decide +kernel`). The only check that needs care is
+Every fact about the words is checked by the kernel (`decide +kernel`); `rl_turnR`, the rule RL
+read on even and odd colours, is a short `simp`. The only check that needs care is
 (N3): read literally, the start picture `wB` is a sum over 104 shifts of a count over the
 period, for each of the 104 times. `ClassicCheck.wB_diag` rewrites it, for the shift `(2,-2)`,
 as one count over the period (a cell `q r'` lies `j` shifts ahead of `z` for at most one `j`),
@@ -12,7 +13,28 @@ and the kernel checks that form.
 
 namespace AntHighway
 
+/-- Sanity check: `classicWord` has 104 letters, so `classicWord.getD (i % 104) false` never
+falls back to its default `false`. -/
 theorem classicWord_length : classicWord.length = 104 := by
+  decide +kernel
+
+/-- Sanity check: `classicWord` is the 104-letter string of `Known.lean`'s header, with
+`R` = `true` and `L` = `false`. -/
+theorem classicWord_eq_string : classicWord =
+    "LRLLRRRRLLRLLRRRRLLRRRRLLRLRRRRLRLLLLRRRRLRRLRRRRLLL\
+      LRLRRRRLRRRRLLLLRLRRRRLRLLRRLLLLRRLLRRRRLLRRLRLLRLLR".toList.map (· == 'R') := by
+  decide +kernel
+
+/-- The classic rule turns R on an even colour and L on an odd one. -/
+theorem rl_turnR (c : ℕ) : RL.turnR c = decide (c % 2 = 0) := by
+  rcases Nat.mod_two_eq_zero_or_one c with h | h <;> simp [Rule.turnR, Rule.n, RL, h]
+
+/-- Sanity check: the two known words are one highway. Read as turn words, the second is the
+first started 10 steps later (time 10 is the first word's next height record: `y = -1` there,
+`y ≥ 0` before). -/
+theorem known_tau_shift : ∀ r : ℕ, r < 104 →
+    wtau (fun m => knownE2.getD m false) (fun m => knownU2.getD m false) r =
+      wtau (fun m => knownE1.getD m false) (fun m => knownU1.getD m false) ((r + 10) % 104) := by
   decide +kernel
 
 /-- Each known word, read as a turn word, is `classicWord` started at some place. -/
@@ -94,7 +116,8 @@ end ClassicCheck
 
 /-- The first known word is a normal word (so the classic highway exists). -/
 theorem known_normal :
-    IsNormalWord RL 104 (2, -2) (fun m => knownE1.getD m false) (fun m => knownU1.getD m false) := by
+    IsNormalWord RL 104 (2, -2) (fun m => knownE1.getD m false)
+      (fun m => knownU1.getD m false) := by
   refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel, ?_⟩
   intro r hr
   rw [wcol, ClassicCheck.wB_diag]

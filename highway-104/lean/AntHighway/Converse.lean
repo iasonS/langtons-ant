@@ -1,4 +1,5 @@
 import AntHighway.Basic
+import AntHighway.Walks
 
 /-!
 # Theorem A, from normal words to highways (PROOF.md section 5, "<=")
@@ -27,9 +28,6 @@ namespace Converse
 def pathOf (q : ℕ → Cell) (P : ℕ) (s : Cell) (t : ℤ) : Cell :=
   q (t % (P : ℤ)).toNat + (t / (P : ℤ)) • s
 
-/-- The vertical move into time `2m` went up: `u (m - 1)`, with `u (-1) := true`. -/
-def upBit (u : ℕ → Bool) (m : ℕ) : Bool := if m = 0 then true else u (m - 1)
-
 /-- The heading at time `r` of the period: the heading of the move into `wq e u r`. -/
 def headAt (e u : ℕ → Bool) (r : ℕ) : Fin 4 :=
   if r % 2 = 0 then (if upBit u (r / 2) then 0 else 2) else (if e (r / 2) then 1 else 3)
@@ -39,32 +37,13 @@ def headOf (e u : ℕ → Bool) (P : ℕ) (t : ℤ) : Fin 4 := headAt e u (t % (
 
 /-! ## Arithmetic of `r + k P` -/
 
-theorem emod_toNat_eval {P r : ℕ} (hr : r < P) (k : ℤ) :
-    (((r : ℤ) + k * P) % (P : ℤ)).toNat = r := by
-  rw [Int.add_mul_emod_self_right, Int.emod_eq_of_lt (by omega) (by omega)]
-  exact Int.toNat_natCast r
-
-theorem ediv_eval {P r : ℕ} (hr : r < P) (k : ℤ) :
-    ((r : ℤ) + k * P) / (P : ℤ) = k := by
-  rw [Int.add_mul_ediv_right _ _ (by omega), Int.ediv_eq_zero_of_lt (by omega) (by omega)]
-  exact zero_add k
-
-/-- Every time is `r + k P` with `r < P`. -/
-theorem decomp {P : ℕ} (hP : 0 < P) (t : ℤ) :
-    ∃ (r : ℕ) (k : ℤ), r < P ∧ t = (r : ℤ) + k * P := by
-  have h1 := Int.emod_lt_of_pos t (show (0 : ℤ) < P by omega)
-  have h2 := Int.emod_nonneg t (show (P : ℤ) ≠ 0 by omega)
-  have h3 := Int.emod_add_mul_ediv t P
-  refine ⟨(t % (P : ℤ)).toNat, t / P, ?_, ?_⟩
-  · omega
-  · rw [Int.toNat_of_nonneg h2]
-    linarith [mul_comm (t / (P : ℤ)) (P : ℤ)]
-
+/-- The path at time `r + k P` (`r < P`) is `q r` moved by `k • s`. -/
 theorem pathOf_eval (q : ℕ → Cell) {P r : ℕ} (s : Cell) (hr : r < P) (k : ℤ) :
     pathOf q P s ((r : ℤ) + k * P) = q r + k • s := by
   unfold pathOf
   rw [emod_toNat_eval hr, ediv_eval hr]
 
+/-- The heading at time `r + k P` (`r < P`) is `headAt e u r`. -/
 theorem headOf_eval (e u : ℕ → Bool) {P r : ℕ} (hr : r < P) (k : ℤ) :
     headOf e u P ((r : ℤ) + k * P) = headAt e u r := by
   unfold headOf
@@ -72,52 +51,19 @@ theorem headOf_eval (e u : ℕ → Bool) {P r : ℕ} (hr : r < P) (k : ℤ) :
 
 /-! ## The walk -/
 
-theorem walkY_le (u : ℕ → Bool) (m : ℕ) : walkY u m ≤ m := by
-  induction m with
-  | zero => simp only [walkY, Nat.cast_zero, le_refl]
-  | succ m ih =>
-    simp only [walkY]
-    split <;> push_cast <;> omega
-
-theorem upBit_zero (u : ℕ → Bool) : upBit u 0 = true := by
-  simp only [upBit, ↓reduceIte]
-
-theorem upBit_succ (u : ℕ → Bool) (m : ℕ) : upBit u (m + 1) = u m := by
-  simp only [upBit, Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte,
-    add_tsub_cancel_right]
-
+/-- The heading at time `2m`: up iff `upBit u m`. -/
 theorem headAt_even (e u : ℕ → Bool) (m : ℕ) :
     headAt e u (2 * m) = if upBit u m then 0 else 2 := by
   have h3 : (2 * m) / 2 = m := by omega
   have h4 : (2 * m) % 2 = 0 := by omega
   simp only [headAt, h3, h4, ite_true]
 
+/-- The heading at time `2m + 1`: right iff `e m`. -/
 theorem headAt_odd (e u : ℕ → Bool) (m : ℕ) :
     headAt e u (2 * m + 1) = if e m then 1 else 3 := by
   have h3 : (2 * m + 1) / 2 = m := by omega
   have h4 : (2 * m + 1) % 2 = 1 := by omega
   simp only [headAt, h4, one_ne_zero, ↓reduceIte, h3, Fin.isValue]
-
-theorem wtau_even (e u : ℕ → Bool) (m : ℕ) : wtau e u (2 * m) = (upBit u m == e m) := by
-  have h3 : (2 * m) / 2 = m := by omega
-  have h4 : (2 * m) % 2 = 0 := by omega
-  simp only [wtau, h3, h4, ite_true, upBit]
-
-theorem wtau_odd (e u : ℕ → Bool) (m : ℕ) : wtau e u (2 * m + 1) = (e m != u m) := by
-  have h3 : (2 * m + 1) / 2 = m := by omega
-  have h4 : (2 * m + 1) % 2 = 1 := by omega
-  simp only [wtau, h4, one_ne_zero, ↓reduceIte, h3]
-
-theorem wq_even (e u : ℕ → Bool) (m : ℕ) : wq e u (2 * m) = (walkX e m, walkY u m) := by
-  have h3 : (2 * m) / 2 = m := by omega
-  have h4 : (2 * m) % 2 = 0 := by omega
-  simp only [wq, h3, h4, add_zero]
-
-theorem wq_odd (e u : ℕ → Bool) (m : ℕ) :
-    wq e u (2 * m + 1) = (walkX e (m + 1), walkY u m) := by
-  have h3 : (2 * m + 1) / 2 = m := by omega
-  have h4 : (2 * m + 1) % 2 = 1 := by omega
-  simp only [wq, h3, h4]
 
 /-- The moves of the walk are unit steps in the heading of `headAt`. -/
 theorem wq_succ (e u : ℕ → Bool) (r : ℕ) :
@@ -149,55 +95,7 @@ section counting
 
 variable (q : ℕ → Cell) (P : ℕ) (s : Cell)
 
-/-- The visits to `z` in one block of times `[K P, K P + n)`, `n ≤ P`. -/
-theorem card_block {n : ℕ} (hn : n ≤ P) (K : ℤ) (z : Cell) :
-    ((Finset.Ico (K * P) (K * P + n)).filter (fun t' => pathOf q P s t' = z)).card =
-      ((Finset.range n).filter (fun r' => q r' + K • s = z)).card := by
-  apply Finset.card_nbij' (fun t' => (t' - K * P).toNat) (fun r' => (r' : ℤ) + K * P)
-  · intro t' ht'
-    simp only [Finset.coe_filter, Finset.mem_Ico, Set.mem_ofPred_eq, Finset.mem_range] at ht' ⊢
-    obtain ⟨⟨h1, h2⟩, h3⟩ := ht'
-    refine ⟨by omega, ?_⟩
-    have h4 : (((t' - K * P).toNat : ℕ) : ℤ) + K * P = t' := by omega
-    rw [← pathOf_eval q s (show (t' - K * P).toNat < P by omega) K, h4]
-    exact h3
-  · intro r' hr'
-    simp only [Finset.coe_filter, Finset.mem_Ico, Set.mem_ofPred_eq, Finset.mem_range] at hr' ⊢
-    obtain ⟨h1, h2⟩ := hr'
-    refine ⟨⟨by omega, by omega⟩, ?_⟩
-    rw [pathOf_eval q s (by omega) K]
-    exact h2
-  · intro t' ht'
-    simp only [Finset.coe_filter, Finset.mem_Ico, Set.mem_ofPred_eq] at ht'
-    simp only
-    omega
-  · intro r' _
-    simp only [add_sub_cancel_right, Int.toNat_natCast]
-
-/-- `J` whole blocks before time `k P`. -/
-theorem card_blocks (k : ℤ) (z : Cell) (J : ℕ) :
-    ((Finset.Ico ((k - J) * P) (k * P)).filter (fun t' => pathOf q P s t' = z)).card =
-      ∑ j ∈ Finset.Icc 1 J, ((Finset.range P).filter (fun r' => q r' + (k - j) • s = z)).card := by
-  induction J with
-  | zero =>
-    rw [Finset.Icc_eq_empty_of_lt Nat.zero_lt_one, Finset.sum_empty, Nat.cast_zero, sub_zero,
-      Finset.Ico_self, Finset.filter_empty, Finset.card_empty]
-  | succ J ih =>
-    rw [Finset.sum_Icc_succ_top (by omega), ← ih]
-    have hPnn : (0 : ℤ) ≤ P := Nat.cast_nonneg P
-    have hJnn : (0 : ℤ) ≤ (J : ℤ) * P := mul_nonneg (Nat.cast_nonneg J) hPnn
-    have h1 : (k - ((J + 1 : ℕ) : ℤ)) * P ≤ (k - J) * P := by push_cast; nlinarith
-    have h2 : (k - (J : ℤ)) * P ≤ k * P := by nlinarith
-    have hb : ((Finset.Ico ((k - ((J + 1 : ℕ) : ℤ)) * P) ((k - J) * P)).filter
-        (fun t' => pathOf q P s t' = z)).card =
-        ((Finset.range P).filter (fun r' => q r' + (k - ((J + 1 : ℕ) : ℤ)) • s = z)).card := by
-      have h3 : (k - (J : ℤ)) * P = (k - ((J + 1 : ℕ) : ℤ)) * P + ((P : ℕ) : ℤ) := by
-        push_cast; ring
-      rw [h3]
-      exact card_block q P s le_rfl _ _
-    rw [← Finset.Ico_union_Ico_eq_Ico h1 h2, Finset.filter_union, Finset.card_union_of_disjoint
-      (Finset.disjoint_filter_filter (Finset.Ico_disjoint_Ico_consecutive _ _ _)), hb, add_comm]
-
+/-- Moving both sides by multiples of `s`: `a + (k - j) • s = b + k • s ↔ a = b + j • s`. -/
 theorem smul_shift_iff (a b : Cell) (k j : ℤ) :
     a + (k - j) • s = b + k • s ↔ a = b + j • s := by
   rw [sub_smul]
@@ -229,7 +127,7 @@ theorem visits_pathOf (hP : 0 < P)
     constructor
     · rintro ⟨hlt, heq⟩
       refine ⟨⟨?_, hlt⟩, heq⟩
-      obtain ⟨r', k', hr', rfl⟩ := decomp hP t'
+      obtain ⟨r', k', hr', rfl⟩ := exists_decomp hP t'
       rw [pathOf_eval q s hr', hpt] at heq
       by_contra hcon
       have hk' : k' < k - P := by
@@ -250,19 +148,22 @@ theorem visits_pathOf (hP : 0 < P)
   have h1 : (k - (P : ℕ)) * (P : ℤ) ≤ k * P := by nlinarith
   have h2 : k * (P : ℤ) ≤ (r : ℤ) + k * P := by linarith [(Nat.cast_nonneg r : (0 : ℤ) ≤ r)]
   rw [← Finset.Ico_union_Ico_eq_Ico h1 h2, Finset.filter_union, Finset.card_union_of_disjoint
-    (Finset.disjoint_filter_filter (Finset.Ico_disjoint_Ico_consecutive _ _ _)), card_blocks,
-    show (r : ℤ) + k * P = k * P + (r : ℕ) by ring, card_block q P s hr.le]
+    (Finset.disjoint_filter_filter (Finset.Ico_disjoint_Ico_consecutive _ _ _)),
+    card_filter_Ico_blocks, show (r : ℤ) + k * P = k * P + (r : ℕ) by ring,
+    card_filter_Ico_eq_range]
   rw [show k * (P : ℤ) + (r : ℕ) = (r : ℤ) + k * P by ring, hpt]
   congr 1
   · apply Finset.sum_congr rfl
     intro j _
     congr 1
     apply Finset.filter_congr
-    intro r' _
+    intro r' hr'
+    rw [pathOf_eval q s (Finset.mem_range.mp hr')]
     exact smul_shift_iff s _ _ _ _
   · congr 1
     apply Finset.filter_congr
-    intro r' _
+    intro r' hr'
+    rw [pathOf_eval q s (lt_trans (Finset.mem_range.mp hr') hr)]
     exact add_left_inj _
 
 end counting
@@ -273,6 +174,7 @@ section normal
 
 variable {ρ : Rule} {P : ℕ} {s : Cell} {e u : ℕ → Bool}
 
+/-- An even `P` is twice `P / 2`. -/
 theorem two_mul_half (hPe : Even P) : 2 * (P / 2) = P := by
   obtain ⟨M, rfl⟩ := hPe
   omega
@@ -291,7 +193,7 @@ theorem wq_far (hP : 0 < P) (hPe : Even P) (hw : IsNormalWord ρ P s e u) {r r' 
   have hs2 : s.2 < 0 := by
     have := hw.N2 0 (by omega)
     simpa only [walkY] using this
-  have hle := walkY_le u (r / 2)
+  have hle := (unit_walk (w := walkY u) rfl (walkY_step u) (r / 2)).2.2
   have hrM : ((r / 2 : ℕ) : ℤ) < P := by omega
   have hjP : (P : ℤ) < j := by exact_mod_cast hj
   have key : ((j : ℤ) - 1) * (s.2 + 1) ≤ 0 :=
@@ -329,6 +231,7 @@ theorem pathOf_succ (hP : 0 < P) (hPe : Even P) (hw : IsNormalWord ρ P s e u) {
       pathOf_eval _ s hP, hr1, wq_P hPe hw, add_smul, one_smul]
     abel
 
+/-- One step of the headings from `r + k P`, including the step from `P - 1` to `P`. -/
 theorem headOf_succ (hP : 0 < P) (hPe : Even P) (hw : IsNormalWord ρ P s e u) {r : ℕ}
     (hr : r < P) (k : ℤ) :
     headOf e u P ((r : ℤ) + k * P + 1) = headAt e u (r + 1) := by
@@ -346,20 +249,6 @@ theorem visits_wq (hP : 0 < P) (hPe : Even P) (hw : IsNormalWord ρ P s e u) {r 
     visits (pathOf (wq e u) P s) ((r : ℤ) + k * P) = wcol e u P s r :=
   visits_pathOf (wq e u) P s hP (fun _ _ hr hr' _ hj => wq_far hP hPe hw hr hr' hj) hr k
 
-theorem turnHead_ne (h : Fin 4) : h - 1 ≠ h + 1 := by
-  revert h
-  decide
-
-/-- A heading path that turns by `b` at time `t` has turn `b` at `t`. -/
-theorem hTurn_of_turn {h : ℤ → Fin 4} {t : ℤ} {b : Bool} (H : h (t + 1) = turnHead b (h t)) :
-    hTurn h t = b := by
-  unfold hTurn
-  rw [H]
-  cases b
-  · simp only [turnHead, Bool.false_eq_true, ite_false]
-    exact decide_eq_false (turnHead_ne _)
-  · simp only [turnHead, ↓reduceIte, decide_true]
-
 /-- The construction is a highway, starts at `(0,0)` heading up, and turns by the word. -/
 theorem isHighway_pathOf (hP : 0 < P) (hPe : Even P) (hw : IsNormalWord ρ P s e u) :
     IsHighway ρ P s (pathOf (wq e u) P s) (headOf e u P) ∧ pathOf (wq e u) P s 0 = 0 ∧
@@ -368,7 +257,7 @@ theorem isHighway_pathOf (hP : 0 < P) (hPe : Even P) (hw : IsNormalWord ρ P s e
   have hstep : ∀ t : ℤ, headOf e u P (t + 1) =
       turnHead (wtau e u (t % (P : ℤ)).toNat) (headOf e u P t) := by
     intro t
-    obtain ⟨r, k, hr, rfl⟩ := decomp hP t
+    obtain ⟨r, k, hr, rfl⟩ := exists_decomp hP t
     rw [headOf_succ hP hPe hw hr, headOf_eval _ _ hr, emod_toNat_eval hr, headAt_succ]
   refine ⟨⟨hP, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
   · -- s ≠ 0: s.2 < walkY u 0 = 0
@@ -378,24 +267,24 @@ theorem isHighway_pathOf (hP : 0 < P) (hPe : Even P) (hw : IsNormalWord ρ P s e
     simp only [Prod.snd_zero, walkY, lt_self_iff_false] at this
   · -- per_pos
     intro t
-    obtain ⟨r, k, hr, rfl⟩ := decomp hP t
+    obtain ⟨r, k, hr, rfl⟩ := exists_decomp hP t
     rw [show (r : ℤ) + k * P + P = r + (k + 1) * P by ring, pathOf_eval _ s hr,
       pathOf_eval _ s hr, add_smul, one_smul, add_assoc]
   · -- per_head
     intro t
-    obtain ⟨r, k, hr, rfl⟩ := decomp hP t
+    obtain ⟨r, k, hr, rfl⟩ := exists_decomp hP t
     rw [show (r : ℤ) + k * P + P = r + (k + 1) * P by ring, headOf_eval _ _ hr,
       headOf_eval _ _ hr]
   · -- move
     intro t
-    obtain ⟨r, k, hr, rfl⟩ := decomp hP t
+    obtain ⟨r, k, hr, rfl⟩ := exists_decomp hP t
     rw [pathOf_succ hP hPe hw hr, headOf_succ hP hPe hw hr, pathOf_eval _ s hr, wq_succ]
     abel
   · -- turn: the visit count is the colour count of (N3)
     intro t
     rw [hstep t]
     congr 2
-    obtain ⟨r, k, hr, rfl⟩ := decomp hP t
+    obtain ⟨r, k, hr, rfl⟩ := exists_decomp hP t
     rw [emod_toNat_eval hr, visits_wq hP hPe hw hr]
     exact hw.N3 r hr
   · -- the ant starts at (0,0)
@@ -416,10 +305,9 @@ end normal
 end Converse
 
 /-- Theorem A, "<=": every normal word is the period of a highway, with the ant at `(0,0)`
-heading up at time 0, whose turns are the turns of the word.
-(`hs` is not used: (N1) and (N2) already give everything needed about `s`.) -/
+heading up at time 0, whose turns are the turns of the word. -/
 theorem highway_of_normalWord {ρ : Rule} {P : ℕ} {s : Cell} {e u : ℕ → Bool}
-    (hP : 0 < P) (hPe : Even P) (hs : s ∈ shifts P) (hw : IsNormalWord ρ P s e u) :
+    (hP : 0 < P) (hPe : Even P) (hw : IsNormalWord ρ P s e u) :
     ∃ (p : ℤ → Cell) (h : ℤ → Fin 4), IsHighway ρ P s p h ∧ p 0 = 0 ∧ h 0 = 0 ∧
       ∀ t : ℤ, hTurn h t = wtau e u (t % (P : ℤ)).toNat :=
   ⟨Converse.pathOf (wq e u) P s, Converse.headOf e u P, Converse.isHighway_pathOf hP hPe hw⟩

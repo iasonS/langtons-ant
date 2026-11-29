@@ -1,4 +1,4 @@
-import AntHighway.Basic
+import AntHighway.Rotate
 
 /-!
 # Time shifts, translations, and the height record (PROOF.md section 4)
@@ -40,9 +40,32 @@ theorem IsHighway.shift_time (H : IsHighway ρ P s p h) (t₀ : ℤ) :
     rw [visits_shift_time, show t + 1 + t₀ = t + t₀ + 1 by ring]
     exact H.turn (t + t₀)
 
+/-- Starting the clock at `t₀` keeps the turns. -/
 theorem hTurn_shift_time (h : ℤ → Fin 4) (t₀ t : ℤ) :
     hTurn (fun t => h (t + t₀)) t = hTurn h (t + t₀) := by
   simp only [hTurn, show t + 1 + t₀ = t + t₀ + 1 by ring]
+
+/-- Turning the headings by `k` quarter turns and then starting the clock at `t₀` keeps the turns
+(`hTurn_rotate_iter`, then `hTurn_shift_time`). -/
+theorem hTurn_rot_shift (h : ℤ → Fin 4) (k : ℕ) (t₀ t : ℤ) :
+    hTurn (fun t => h (t + t₀) + Fin.ofNat 4 k) t = hTurn h (t + t₀) :=
+  (hTurn_shift_time (fun t => h t + Fin.ofNat 4 k) t₀ t).trans (hTurn_rotate_iter h k (t + t₀))
+
+/-- Moving the plane by `c` keeps a highway a highway. -/
+theorem IsHighway.translate (H : IsHighway ρ P s p h) (c : Cell) :
+    IsHighway ρ P s (fun t => p t + c) h where
+  P_pos := H.P_pos
+  s_ne := H.s_ne
+  per_pos t := by
+    rw [H.per_pos t]
+    abel
+  per_head := H.per_head
+  move t := by
+    rw [H.move t]
+    abel
+  turn t := by
+    rw [visits_comp_injective (add_left_injective c)]
+    exact H.turn t
 
 /-- The height `y` of a highway with a climbing shift is bounded below over one period and
 `y (r + k P) = y r + k s.2`; so far enough back in time the ant is lower than at time `0`. -/

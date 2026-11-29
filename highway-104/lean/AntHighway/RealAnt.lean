@@ -2,18 +2,26 @@ import AntHighway.Basic
 
 /-!
 # From real ants to abstract highways and back (PROOF.md section 9)
+
+First the helpers about runs: colours count visits (`run_grid`), runs in pieces (`run_add`),
+visit counts at times `n ≥ 0` (`visits_nat_eq`), and a run that follows a highway step by step
+(`IsHighway.run_follow`). Then the two directions: `highway_of_eventually` and
+`run_of_highway`.
 -/
 
 namespace AntHighway
 
+/-! ## Runs -/
+
 /-- Colours count visits: a cell's colour is its start colour plus the number of earlier visits. -/
 theorem run_grid (ρ : Rule) (σ : State) (t : ℕ) (z : Cell) :
-    (run ρ σ t).grid z = σ.grid z + ((Finset.range t).filter (fun t' => (run ρ σ t').pos = z)).card := by
+    (run ρ σ t).grid z =
+      σ.grid z + ((Finset.range t).filter (fun t' => (run ρ σ t').pos = z)).card := by
   induction t with
   | zero => simp only [run, Finset.range_zero, Finset.filter_empty, Finset.card_empty, add_zero]
   | succ n ih =>
     rw [Finset.range_add_one, Finset.filter_insert]
-    show (step ρ (run ρ σ n)).grid z = _
+    change (step ρ (run ρ σ n)).grid z = _
     simp only [step]
     by_cases hz : (run ρ σ n).pos = z
     · subst hz
@@ -29,6 +37,90 @@ theorem turnAt_eq (ρ : Rule) (σ : State) (t : ℕ) :
   have key : ∀ (r : Bool) (hd : Fin 4), r = decide (turnHead r hd = hd + 1) := by decide
   exact key (ρ.turnR ((run ρ σ t).grid (run ρ σ t).pos)) (run ρ σ t).head
 
+/-- A run of `a + b` steps is a run of `b` steps from the state after `a` steps. -/
+theorem run_add (ρ : Rule) (σ : State) (a : ℕ) : ∀ b : ℕ, run ρ σ (a + b) = run ρ (run ρ σ a) b
+  | 0 => rfl
+  | b + 1 => by
+    change step ρ (run ρ σ (a + b)) = step ρ (run ρ (run ρ σ a) b)
+    rw [run_add ρ σ a b]
+
+/-- The letters read from the state after `a` steps are the letters read from step `a` on. -/
+theorem turnAt_add (ρ : Rule) (σ : State) (a b : ℕ) :
+    turnAt ρ (run ρ σ a) b = turnAt ρ σ (a + b) := by
+  unfold turnAt
+  rw [run_add]
+
+/-- While a run has followed a path `p` (up to step `n`), the colour under the ant at step `n` is
+its start colour plus the visits of the path since time 0. -/
+theorem grid_follow {ρ : Rule} {σ : State} {p : ℤ → Cell} {n : ℕ}
+    (hf : ∀ t ≤ n, (run ρ σ t).pos = p t) :
+    (run ρ σ n).grid (run ρ σ n).pos =
+      σ.grid (p n) + ((Finset.range n).filter (fun t : ℕ => p t = p n)).card := by
+  have hfilter : (Finset.range n).filter (fun t => (run ρ σ t).pos = p n) =
+      (Finset.range n).filter (fun t : ℕ => p t = p n) := by
+    apply Finset.filter_congr
+    intro t ht
+    rw [hf t (Finset.mem_range.mp ht).le]
+  rw [run_grid, hf n le_rfl, hfilter]
+
+/-- The visits before a time `n ≥ 0`: those before time 0, plus a count over `range n`. -/
+theorem visits_nat_eq {p : ℤ → Cell} {n : ℕ}
+    (hfin : {t' : ℤ | t' < 0 ∧ p t' = p n}.Finite) :
+    visits p n = Set.ncard {t' : ℤ | t' < 0 ∧ p t' = p n} +
+      ((Finset.range n).filter (fun t : ℕ => p t = p n)).card := by
+  unfold visits
+  have hsplit : {t' : ℤ | t' < n ∧ p t' = p n} = {t' : ℤ | t' < 0 ∧ p t' = p n} ∪
+      (Nat.cast : ℕ → ℤ) '' ↑((Finset.range n).filter (fun t : ℕ => p t = p n)) := by
+    ext t'
+    simp only [Set.mem_union, Set.mem_ofPred_eq, Set.mem_image, Finset.coe_filter,
+      Finset.mem_range]
+    constructor
+    · rintro ⟨hlt, heq⟩
+      by_cases h0 : t' < 0
+      · exact Or.inl ⟨h0, heq⟩
+      · refine Or.inr ⟨t'.toNat, ⟨by omega, ?_⟩, by omega⟩
+        rw [Int.toNat_of_nonneg (by omega)]
+        exact heq
+    · rintro (⟨h0, heq⟩ | ⟨m, ⟨hm, heq⟩, rfl⟩)
+      · exact ⟨by omega, heq⟩
+      · exact ⟨by exact_mod_cast hm, heq⟩
+  have hdisj : Disjoint {t' : ℤ | t' < 0 ∧ p t' = p n}
+      ((Nat.cast : ℕ → ℤ) '' ↑((Finset.range n).filter (fun t : ℕ => p t = p n))) := by
+    rw [Set.disjoint_left]
+    rintro t' ⟨h0, _⟩ ⟨m, _, rfl⟩
+    omega
+  rw [hsplit, Set.ncard_union_eq hdisj hfin ((Finset.finite_toSet _).image _),
+    Set.ncard_image_of_injective _ Nat.cast_injective, Set.ncard_coe_finset]
+
+/-- If no time before 0 visits the cell of a time `n ≥ 0`, its visit count is a count over
+`range n`. -/
+theorem visits_nat_eq_of_neg {p : ℤ → Cell} {n : ℕ} (hneg : ∀ t' : ℤ, t' < 0 → p t' ≠ p n) :
+    visits p n = ((Finset.range n).filter (fun t : ℕ => p t = p n)).card := by
+  have h0 : {t' : ℤ | t' < 0 ∧ p t' = p n} = ∅ :=
+    Set.eq_empty_of_forall_notMem (fun t' ht' => hneg t' ht'.1 ht'.2)
+  rw [visits_nat_eq (by rw [h0]; exact Set.finite_empty), h0, Set.ncard_empty, zero_add]
+
+/-- A run that starts where a highway is at time 0, and reads the highway's letter at every
+step up to which it has followed the highway, follows it for ever. -/
+theorem IsHighway.run_follow {ρ : Rule} {P : ℕ} {s : Cell} {p : ℤ → Cell} {h : ℤ → Fin 4}
+    (H : IsHighway ρ P s p h) {σ : State} (hpos : σ.pos = p 0) (hhead : σ.head = h 0)
+    (hread : ∀ n : ℕ, (∀ t ≤ n, (run ρ σ t).pos = p t) →
+      ρ.turnR ((run ρ σ n).grid (run ρ σ n).pos) = ρ.turnR (visits p n)) :
+    ∀ n : ℕ, (run ρ σ n).pos = p n ∧ (run ρ σ n).head = h n := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    rcases n with _ | n
+    · exact ⟨by rw [Nat.cast_zero]; exact hpos, by rw [Nat.cast_zero]; exact hhead⟩
+    · obtain ⟨hp, hh⟩ := ih n (by omega)
+      have hturn := hread n (fun t ht => (ih t (by omega)).1)
+      have e : run ρ σ (n + 1) = step ρ (run ρ σ n) := rfl
+      rw [e]
+      simp only [step]
+      rw [hturn, hp, hh, ← H.turn n]
+      push_cast
+      exact ⟨(H.move n).symm, rfl⟩
+
 namespace RealAnt
 
 /-! ## Helpers: the linear height `dotS s` and bounds that follow from periodicity alone -/
@@ -36,10 +128,12 @@ namespace RealAnt
 /-- The dot product with `s`: grows by `dotS s s > 0` per period along a path of shift `s`. -/
 def dotS (s z : Cell) : ℤ := s.1 * z.1 + s.2 * z.2
 
+/-- `dotS s` grows by `k * dotS s s` along `k • s`. -/
 theorem dotS_add_smul (s z : Cell) (k : ℤ) : dotS s (z + k • s) = dotS s z + k * dotS s s := by
   simp only [dotS, Prod.fst_add, Prod.snd_add, Prod.smul_fst, Prod.smul_snd, smul_eq_mul]
   ring
 
+/-- `dotS s s > 0` for `s ≠ 0`. -/
 theorem dotS_self_pos {s : Cell} (hs : s ≠ 0) : 0 < dotS s s := by
   obtain ⟨a, b⟩ := s
   simp only [dotS]
@@ -54,20 +148,6 @@ theorem dotS_self_pos {s : Cell} (hs : s ≠ 0) : 0 < dotS s s := by
     nlinarith [mul_self_nonneg a]
 
 variable {P : ℕ} {s : Cell} {p : ℤ → Cell}
-
-/-- Periodicity, iterated `k` times (any integer `k`). -/
-theorem per_mul (hper : ∀ t : ℤ, p (t + P) = p t + s) (t k : ℤ) :
-    p (t + k * P) = p t + k • s := by
-  induction k using Int.induction_on with
-  | zero => rw [zero_mul, add_zero, zero_smul, add_zero]
-  | succ k ih =>
-    rw [show t + ((k : ℤ) + 1) * P = (t + k * P) + P by ring, hper, ih, add_smul, one_smul,
-      add_assoc]
-  | pred k ih =>
-    have e := hper (t + (-(k : ℤ) - 1) * P)
-    rw [show t + (-(k : ℤ) - 1) * P + P = t + -(k : ℤ) * P by ring, ih] at e
-    rw [eq_sub_of_add_eq e.symm, sub_smul, one_smul]
-    abel
 
 /-- Every time is a time of the first period plus a whole number of periods. -/
 theorem decomp (hper : ∀ t : ℤ, p (t + P) = p t + s) (t : ℤ) :
@@ -129,24 +209,6 @@ theorem escape (hP : 0 < P) (hs : s ≠ 0) (hper : ∀ t : ℤ, p (t + P) = p t 
   have hk0 : 0 ≤ t / P := by have := abs_nonneg B; linarith
   have : t / P * 1 ≤ t / P * dotS s s := mul_le_mul_of_nonneg_left (by omega) hk0
   linarith
-
-/-- Visit counts are periodic along any path with `p (t + P) = p t + s`. -/
-theorem visits_add_P' (hper : ∀ t : ℤ, p (t + P) = p t + s) (t : ℤ) :
-    visits p (t + P) = visits p t := by
-  unfold visits
-  have hset : {t' : ℤ | t' < t + P ∧ p t' = p (t + P)} =
-      (fun u => u + (P : ℤ)) '' {t' : ℤ | t' < t ∧ p t' = p t} := by
-    ext t'
-    simp only [Set.mem_ofPred_eq, Set.mem_image]
-    constructor
-    · rintro ⟨hlt, heq⟩
-      refine ⟨t' - P, ⟨by omega, ?_⟩, by ring⟩
-      have e := hper (t' - P)
-      rw [sub_add_cancel, heq, hper] at e
-      exact (add_right_cancel e).symm
-    · rintro ⟨u, ⟨hlt, heq⟩, rfl⟩
-      exact ⟨by omega, by rw [hper, hper, heq]⟩
-  rw [hset, Set.ncard_image_of_injective _ (add_left_injective _)]
 
 /-- A property that is invariant one period back and holds from some time on holds always. -/
 theorem forall_of_eventually (hP : 0 < P) {Q : ℤ → Prop} (hQ : ∀ t, Q (t + P) → Q t)
@@ -245,30 +307,26 @@ theorem highway_of_eventually {ρ : Rule} {σ : State} {P : ℕ} {s : Cell}
     have hgrid : σ.grid (run ρ σ t).pos = 0 := by
       by_contra hne
       exact hz (Or.inl hne)
-    rw [run_grid, hgrid, zero_add]
-    unfold visits
-    have hset : {t' : ℤ | t' < t ∧ p t' = p t} = (Nat.cast : ℕ → ℤ) ''
-        ↑((Finset.range t).filter (fun t' => (run ρ σ t').pos = (run ρ σ t).pos)) := by
-      ext t'
-      simp only [Set.mem_ofPred_eq, Set.mem_image, Finset.coe_filter, Finset.mem_range]
+    -- by the window, every earlier visit of the cell of `t` is at a time `≥ t₀`
+    have hlate : ∀ t' : ℤ, t' < t → p t' = p t → (t₀ : ℤ) ≤ t' := fun t' hlt heq => by
+      have := hW t t' hlt heq
+      omega
+    rw [run_grid, hgrid, zero_add, visits_nat_eq_of_neg (fun t' ht' heq => by
+      have := hlate t' (by omega) heq
+      omega)]
+    congr 1
+    apply Finset.filter_congr
+    intro n hn
+    by_cases hn0 : t₀ ≤ n
+    · rw [← hagree n hn0, ← hagree t h3]
+    · -- before `t₀` neither holds: the cell of `t` is not in `F`, and the window
       constructor
-      · rintro ⟨hlt, heq⟩
-        have hwin := hW t t' hlt heq
-        have ht'0 : (t₀ : ℤ) ≤ t' := by omega
-        refine ⟨t'.toNat, ⟨by omega, ?_⟩, by omega⟩
-        rw [← hagree _ (by omega), ← hagree t h3, Int.toNat_of_nonneg (by omega)]
-        exact heq
-      · rintro ⟨n, ⟨hn, heq⟩, rfl⟩
-        refine ⟨by exact_mod_cast hn, ?_⟩
-        have hn0 : t₀ ≤ n := by
-          by_contra hlt
-          push Not at hlt
-          apply hz
-          right
-          simp only [Finset.coe_image, Set.mem_image, Finset.mem_coe, Finset.mem_range]
-          exact ⟨n, hlt, heq⟩
-        rw [hagree n hn0, hagree t h3, heq]
-    rw [hset, Set.ncard_image_of_injective _ Nat.cast_injective, Set.ncard_coe_finset]
+      · intro heq
+        exact absurd (Or.inr (Finset.mem_coe.mpr
+          (Finset.mem_image.mpr ⟨n, Finset.mem_range.mpr (by omega), heq⟩))) hz
+      · intro heq
+        have := hlate n (by have := Finset.mem_range.mp hn; omega) heq
+        omega
   refine ⟨p, h, ?_, t₀, fun t ht => ⟨hagree t ht, hagreeh t ht⟩⟩
   refine ⟨hP, hs, hper, hperh, ?_, ?_⟩
   · -- move
@@ -283,7 +341,7 @@ theorem highway_of_eventually {ρ : Rule} {σ : State} {P : ℕ} {s : Cell}
     refine RealAnt.forall_of_eventually hP
       (Q := fun t => h (t + 1) = turnHead (ρ.turnR (visits p t)) (h t))
       (fun t ht => ?_) (T := max TB (max ((t₀ : ℤ) + W) t₀)) (fun t ht => ?_)
-    · rwa [show t + P + 1 = (t + 1) + P by ring, hperh, hperh, RealAnt.visits_add_P' hper] at ht
+    · rwa [show t + P + 1 = (t + 1) + P by ring, hperh, hperh, visits_add_P hper] at ht
     · simp only [max_le_iff] at ht
       obtain ⟨n, rfl⟩ := Int.eq_ofNat_of_zero_le (by omega : (0 : ℤ) ≤ t)
       rw [(hstep n (by omega)).2, colour n (by omega) (by omega) (by omega)]
@@ -294,18 +352,18 @@ theorem run_of_highway {ρ : Rule} {P : ℕ} {s : Cell} {p : ℤ → Cell} {h : 
     (H : IsHighway ρ P s p h) :
     ∃ σ : State, FinitePicture σ ∧ ∀ t : ℕ, (run ρ σ t).pos = p t ∧ (run ρ σ t).head = h t := by
   classical
-  obtain ⟨W, hW⟩ := RealAnt.window H.P_pos H.s_ne H.per_pos
   -- the seed: visits before time 0, on the cells the ant visits from time 0 on
   let g : Cell → ℕ := fun z =>
     if ∃ n : ℕ, p n = z then Set.ncard {t' : ℤ | t' < 0 ∧ p t' = z} else 0
   let σ : State := ⟨g, p 0, h 0⟩
   have hgrid : ∀ n : ℕ, σ.grid (p n) = Set.ncard {t' : ℤ | t' < 0 ∧ p t' = p n} := by
     intro n
-    show g (p n) = _
+    change g (p n) = _
     simp only [g]
     rw [ite_eq_left ⟨n, rfl⟩]
+  -- the seed is finite: a cell visited before time 0 and again at `n ≥ 0` has `n < P * P`
   have hfin : FinitePicture σ := by
-    apply (((Finset.range W.toNat).image (fun n : ℕ => p n)).finite_toSet).subset
+    apply (((Finset.range (P * P)).image (fun n : ℕ => p n)).finite_toSet).subset
     intro z hz
     simp only [Set.mem_ofPred_eq] at hz
     change g z ≠ 0 at hz
@@ -314,63 +372,19 @@ theorem run_of_highway {ρ : Rule} {P : ℕ} {s : Cell} {p : ℤ → Cell} {h : 
     · rw [ite_eq_left hex] at hz
       obtain ⟨n, rfl⟩ := hex
       obtain ⟨t', ht'0, ht'z⟩ := Set.nonempty_of_ncard_ne_zero hz
-      have hwin := hW n t' (by omega) ht'z
+      have hwin : (n : ℤ) < (P : ℤ) * P := by have := H.visit_window ht'z; omega
       simp only [Finset.coe_image, Set.mem_image, Finset.mem_coe, Finset.mem_range]
-      exact ⟨n, Int.lt_toNat.mpr (by omega), rfl⟩
+      exact ⟨n, by exact_mod_cast hwin, rfl⟩
     · rw [ite_eq_right hex] at hz
       exact absurd rfl hz
-  have main : ∀ t : ℕ, (run ρ σ t).pos = p t ∧ (run ρ σ t).head = h t := by
-    intro t
-    induction t using Nat.strong_induction_on with
-    | _ t ih =>
-      rcases t with _ | n
-      · exact ⟨by rw [Nat.cast_zero]; rfl, by rw [Nat.cast_zero]; rfl⟩
-      · obtain ⟨hpos, hhead⟩ := ih n (by omega)
-        have hcol : (run ρ σ n).grid (run ρ σ n).pos = visits p n := by
-          rw [run_grid, hpos, hgrid]
-          have hfilter : (Finset.range n).filter (fun t' => (run ρ σ t').pos = p n) =
-              (Finset.range n).filter (fun t' : ℕ => p (t' : ℤ) = p n) := by
-            apply Finset.filter_congr
-            intro t' ht'
-            rw [(ih t' (by have := Finset.mem_range.mp ht'; omega)).1]
-          rw [hfilter]
-          unfold visits
-          have hsplit : {t' : ℤ | t' < n ∧ p t' = p n} = {t' : ℤ | t' < 0 ∧ p t' = p n} ∪
-              (Nat.cast : ℕ → ℤ) ''
-                ↑((Finset.range n).filter (fun t' : ℕ => p (t' : ℤ) = p n)) := by
-            ext t'
-            simp only [Set.mem_union, Set.mem_ofPred_eq, Set.mem_image, Finset.coe_filter,
-              Finset.mem_range]
-            constructor
-            · rintro ⟨hlt, heq⟩
-              by_cases h0 : t' < 0
-              · exact Or.inl ⟨h0, heq⟩
-              · refine Or.inr ⟨t'.toNat, ⟨by omega, ?_⟩, by omega⟩
-                rw [Int.toNat_of_nonneg (by omega)]
-                exact heq
-            · rintro (⟨h0, heq⟩ | ⟨m, ⟨hm, heq⟩, rfl⟩)
-              · exact ⟨by omega, heq⟩
-              · exact ⟨by exact_mod_cast hm, heq⟩
-          have hdisj : Disjoint {t' : ℤ | t' < 0 ∧ p t' = p n}
-              ((Nat.cast : ℕ → ℤ) ''
-                ↑((Finset.range n).filter (fun t' : ℕ => p (t' : ℤ) = p n))) := by
-            rw [Set.disjoint_left]
-            rintro t' ⟨h0, _⟩ ⟨m, _, rfl⟩
-            omega
-          have hfinA : {t' : ℤ | t' < 0 ∧ p t' = p n}.Finite := by
-            apply (Set.finite_Ico ((n : ℤ) - W) 0).subset
-            rintro t' ⟨h0, heq⟩
-            have hwin := hW n t' (by omega) heq
-            exact ⟨by omega, h0⟩
-          rw [hsplit, Set.ncard_union_eq hdisj hfinA ((Finset.finite_toSet _).image _),
-            Set.ncard_image_of_injective _ Nat.cast_injective, Set.ncard_coe_finset]
-        have e : run ρ σ (n + 1) = step ρ (run ρ σ n) := rfl
-        rw [e]
-        simp only [step]
-        rw [hcol, hpos, hhead, ← H.turn n]
-        push_cast
-        exact ⟨(H.move n).symm, rfl⟩
-  exact ⟨σ, hfin, main⟩
+  -- before time 0 each cell is visited finitely often, by the window
+  have hneg : ∀ n : ℕ, {t' : ℤ | t' < 0 ∧ p t' = p n}.Finite := fun n => by
+    apply (Set.finite_Ico ((n : ℤ) - P * P) 0).subset
+    rintro t' ⟨h0, heq⟩
+    have := H.visit_window heq
+    exact ⟨by omega, h0⟩
+  refine ⟨σ, hfin, H.run_follow rfl rfl (fun n hf => ?_)⟩
+  rw [grid_follow hf, hgrid, ← visits_nat_eq (hneg n)]
 
 namespace RealAnt
 
@@ -382,19 +396,18 @@ theorem turnAt_eq_hTurn {ρ : Rule} {σ : State} {h : ℤ → Fin 4} {t₀ : ℕ
   rw [Nat.cast_add, Nat.cast_one] at e
   rw [turnAt_eq, hTurn, e, hh t ht]
 
-/-- A highway is run for ever by a real ant on a finite picture: that ant is eventually
-(from step 0) on a highway of the same period and shift, and reads the highway's turns. -/
-theorem eventually_of_highway {ρ : Rule} {P : ℕ} {s : Cell} {p : ℤ → Cell} {h : ℤ → Fin 4}
-    (H : IsHighway ρ P s p h) :
-    ∃ σ : State, FinitePicture σ ∧ EventuallyHighway ρ σ P s ∧
-      ∀ t : ℕ, turnAt ρ σ t = hTurn h t := by
-  obtain ⟨σ, hσ, hrun⟩ := run_of_highway H
-  refine ⟨σ, hσ, ⟨H.P_pos, H.s_ne, 0, fun t _ => ?_⟩,
-    fun t => turnAt_eq_hTurn (t₀ := 0) (fun t _ => (hrun t).2.symm) (Nat.zero_le t)⟩
-  have e1 := hrun (t + P)
-  rw [Nat.cast_add] at e1
-  rw [e1.1, e1.2, (hrun t).1, (hrun t).2, H.per_pos, H.per_head]
-  exact ⟨rfl, rfl⟩
+/-- A run that follows a highway from step `t₀` on is eventually on a highway of the same period
+and shift, and from step `t₀` on reads the highway's turns. -/
+theorem eventually_of_highway {ρ : Rule} {σ : State} {P : ℕ} {s : Cell} {p : ℤ → Cell}
+    {h : ℤ → Fin 4} (H : IsHighway ρ P s p h) (t₀ : ℕ)
+    (hrun : ∀ n : ℕ, (run ρ σ (t₀ + n)).pos = p n ∧ (run ρ σ (t₀ + n)).head = h n) :
+    EventuallyHighway ρ σ P s ∧ ∀ n : ℕ, turnAt ρ σ (t₀ + n) = hTurn h n := by
+  refine ⟨⟨H.P_pos, H.s_ne, t₀, fun t ht => ?_⟩, fun n => ?_⟩
+  · obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le ht
+    rw [add_assoc, (hrun (n + P)).1, (hrun (n + P)).2, (hrun n).1, (hrun n).2, Nat.cast_add,
+      H.per_pos, H.per_head]
+    exact ⟨rfl, rfl⟩
+  · rw [turnAt_eq, add_assoc, (hrun (n + 1)).2, (hrun n).2, hTurn, Nat.cast_add, Nat.cast_one]
 
 end RealAnt
 

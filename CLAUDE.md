@@ -77,15 +77,15 @@ Detail (layout, commands, frozen-file sha256, rules): `highway-104/CLAUDE.md`.
 | Path | What |
 |---|---|
 | `highway-104/lean` | Lake project, Lean 4 v4.36.0 + Mathlib v4.36.0 (elan in `~/.elan/bin`, not on PATH). Library `AntHighway`, exe `emit`, `Check.lean` prints both theorems and their axioms. |
-| `highway-104/lean/AntHighway/{Defs,Normal,Cnf,Known,Cert,Statements}.lean` | FROZEN definitions and statements. The claim rests on them; never edit. |
+| `highway-104/lean/AntHighway/{Defs,Normal,Cnf,Known,Cert,Statements}.lean` | FROZEN definitions and statements, the empty-grid statement included. The claim rests on them; never edit (the edits of 29 Nov 2026 changed no definition: ADR-009 in `highway-104/ADR.md`). |
 | `highway-104/lean/AntHighway/Main.lean` | `main_theorem : (CertFacts → NoHighwayBelow104 ∧ Highway104IsClassic) ∧ ClassicExists`. |
-| `highway-104/lean/AntHighway/Blank.lean` (+ `Blank/`) | `rl_blank_classic`: the ant on the empty grid reads `classicWord` from step 9,977 on. Not frozen. |
+| `highway-104/lean/AntHighway/Blank.lean` (+ `Blank/`) | `rl_blank_classic : BlankEntersClassic` (stated in `Statements.lean`): the ant on the empty grid reads `classicWord` from step 9,977 on, and from no earlier step. The proof only, not frozen. |
 | `highway-104/sat`, `programs`, `history` | The cake_lpr record (`results/cert.tsv`), the earlier encoders, the earlier runs. |
 | `highway-104/evidence/` | Not in git, not published yet: kept proofs `proofs/*.lrat.zst` (5.5 GB) and the raw files of the earlier runs `history/`. |
 
 - Build: `cd highway-104/lean && lake exe cache get && lake build`, then `lake env lean Check.lean`: only `propext`, `Classical.choice`, `Quot.sound`, for both theorems.
 - No `sorry`, `native_decide`, `implemented_by`, `extern`, `unsafe` or `axiom` anywhere in `AntHighway`.
-- After ANY change to `Encode.lean`, `Cert.lean`, `Known.lean` or `Normal.lean`: re-run `sat/cert_driver.py` into a fresh `cert.tsv`. The checked text is tied to the code only by the sha256 column.
+- After ANY change to `Encode.lean`, `Cert.lean`, `Known.lean` or `Normal.lean`: re-run `sat/cert_driver.py` into a fresh `cert.tsv`. The checked text is tied to the code only by the sha256 column. The edits of 29 Nov 2026 (comments and whitespace; two unused theorems deleted from `Encode.lean`; `blank` and `BlankEntersClassic` added to `Statements.lean`) changed no existing definition and were checked without a new run (ADR-009).
 - cake_lpr exits 0 even when it rejects: only stdout `s VERIFIED UNSAT` counts.
 - Local tools, not in git: `~/tools/sat/` (cadical 3.1.0, kissat 4.0.4, cake_lpr commit 033aad5), passed by the env vars `CADICAL`, `CAKE_LPR`, `KISSAT`. CaDiCaL 3.1.0 prints incomplete models: use kissat when a model is needed.
 

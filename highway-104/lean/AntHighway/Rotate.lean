@@ -8,12 +8,15 @@ namespace AntHighway
 
 variable {ρ : Rule} {P : ℕ} {s : Cell} {p : ℤ → Cell} {h : ℤ → Fin 4}
 
+/-- A quarter turn of the plane turns each unit step to the next heading. -/
 theorem rot_dir (k : Fin 4) : rot (dir k) = dir (k + 1) := by
   fin_cases k <;> rfl
 
+/-- `rot` is additive. -/
 theorem rot_add (a b : Cell) : rot (a + b) = rot a + rot b := by
   simp only [rot, Prod.fst_add, Prod.snd_add, Prod.mk_add_mk, neg_add]
 
+/-- `rot` is injective. -/
 theorem rot_injective : Function.Injective rot := by
   intro a b hab
   obtain ⟨a1, a2⟩ := a
@@ -28,15 +31,6 @@ theorem rot_eq_zero_iff (z : Cell) : rot z = 0 ↔ z = 0 := by
   simp only [rot, Prod.mk_eq_zero, neg_eq_zero]
   exact and_comm
 
-/-- A quarter turn of the heading commutes with the ant's turn. -/
-theorem turnHead_add_one (r : Bool) (x : Fin 4) : turnHead r (x + 1) = turnHead r x + 1 := by
-  cases r <;>
-    simp only [turnHead, Bool.false_eq_true, ↓reduceIte, sub_add_cancel, add_sub_cancel_right]
-
-/-- Turning the plane keeps the visit counts. -/
-theorem visits_rot (p : ℤ → Cell) (t : ℤ) : visits (fun t => rot (p t)) t = visits p t := by
-  simp only [visits, rot_injective.eq_iff]
-
 /-- Lemma 2: a quarter turn of the plane keeps the rule and the turn word. -/
 theorem IsHighway.rotate (H : IsHighway ρ P s p h) :
     IsHighway ρ P (rot s) (fun t => rot (p t)) (fun t => h t + 1) where
@@ -49,10 +43,7 @@ theorem IsHighway.rotate (H : IsHighway ρ P s p h) :
   move t := by
     simp only [H.move t, rot_add, rot_dir]
   turn t := by
-    simp only [visits_rot, H.turn t, turnHead_add_one]
-
-theorem hTurn_rotate (h : ℤ → Fin 4) (t : ℤ) : hTurn (fun t => h t + 1) t = hTurn h t := by
-  simp only [hTurn, add_left_inj]
+    simp only [visits_comp_injective rot_injective, H.turn t, turnHead_add_one]
 
 /-- `Fin.ofNat 4` turns a successor into `+ 1`. -/
 theorem fin_ofNat_four_succ (k : ℕ) : Fin.ofNat 4 (k + 1) = Fin.ofNat 4 k + 1 := by
@@ -78,9 +69,15 @@ theorem IsHighway.rotate_iter (H : IsHighway ρ P s p h) (k : ℕ) :
     rw [e1, e2, Function.iterate_succ_apply']
     exact ih.rotate
 
+/-- Lemma 2 for the turns: `k` quarter turns of the headings keep the turn word. -/
 theorem hTurn_rotate_iter (h : ℤ → Fin 4) (k : ℕ) (t : ℤ) :
     hTurn (fun t => h t + Fin.ofNat 4 k) t = hTurn h t := by
   simp only [hTurn, add_right_comm (h t) (Fin.ofNat 4 k) 1, add_left_inj]
+
+/-- A half turn of the plane: `rot^[2] z = -z`. -/
+theorem rot_iterate_two (z : Cell) : rot^[2] z = -z := by
+  obtain ⟨x, y⟩ := z
+  rfl
 
 /-- Lemma 3: some quarter turn moves a non-zero shift into the quadrant `Q`. -/
 theorem exists_rot_inQ {s : Cell} (hs : s ≠ 0) : ∃ k : ℕ, k < 4 ∧ InQ (rot^[k] s) := by

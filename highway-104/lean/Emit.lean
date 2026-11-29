@@ -42,7 +42,8 @@ def emitCase (P : ℕ) (s : Cell) (noblock : Bool) (path : System.FilePath) : IO
   let F := caseCNF P s noblock
   let V := maxVar F
   unless litsOk F V do
-    IO.eprintln s!"emit: case {P} {s.1} {s.2}: a clause has the literal 0 or a literal larger than {V}; aborting"
+    IO.eprintln s!"emit: case {P} {s.1} {s.2}: a clause has the literal 0 or a literal \
+      larger than {V}; aborting"
     IO.Process.exit 1
   IO.FS.writeFile path (toDimacs F)
   IO.println s!"{P}\t{s.1}\t{s.2}\t{V}\t{F.length}"
@@ -69,7 +70,8 @@ def runAll (out : System.FilePath) (lo hi jobs : ℕ) : IO Unit := do
       | .error err => throw err
 
 def usage : String :=
-  "usage: emit all OUTDIR [FROM TO] [-j N] | emit one P SX SY OUTFILE [--noblock] | emit list | emit rule RULE P SX SY OUTFILE"
+  "usage: emit all OUTDIR [FROM TO] [-j N] | emit one P SX SY OUTFILE [--noblock] | \
+    emit list | emit rule RULE P SX SY OUTFILE"
 
 def fail (msg : String) : IO UInt32 := do
   IO.eprintln msg
@@ -84,7 +86,8 @@ def jobsArg : List String → Option (List String × ℕ)
 
 /-- A rule from its letters (`R` = true); `none` for an empty or bad word. -/
 def parseRule (w : String) : Option Rule :=
-  match w.toList.mapM (fun c => if c = 'R' then some true else if c = 'L' then some false else none) with
+  match w.toList.mapM (fun c =>
+      if c = 'R' then some true else if c = 'L' then some false else none) with
   | some (b :: bs) => some ⟨b :: bs, by simp⟩
   | _ => none
 
@@ -95,7 +98,8 @@ def runRule (w p sx sy out : String) : IO UInt32 := do
     let F := encode ρ P (x, y)
     let V := maxVar F
     unless litsOk F V do
-      IO.eprintln s!"emit: rule {w} case {P} {x} {y}: a clause has the literal 0 or a literal larger than {V}; aborting"
+      IO.eprintln s!"emit: rule {w} case {P} {x} {y}: a clause has the literal 0 or a literal \
+        larger than {V}; aborting"
       IO.Process.exit 1
     IO.FS.writeFile out (toDimacs F)
     IO.println s!"{P}\t{x}\t{y}\t{V}\t{F.length}"

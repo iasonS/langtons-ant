@@ -10,6 +10,7 @@ Contents:
 - ADR-006: The proofs are kept compressed, outside git
 - ADR-007: Published inside langtons-ant, as a second proof
 - ADR-008: The empty-grid link is a Lean theorem, on a bit-packed simulator
+- ADR-009: Comment-only edits to the frozen files, and the empty-grid statement among them
 
 ## ADR-001: Lean, Mathlib and cake_lpr
 
@@ -35,7 +36,7 @@ That answer rested on three things nobody had checked by machine: the argument o
 ## ADR-002: The statements are frozen
 
 - **Date:** 2026-11-29
-- **Status:** Accepted
+- **Status:** Accepted. Edits that change no definition were checked without a new run: ADR-009.
 
 **Context.**
 In the skeleton, the claims were stated in `Main.lean`, after imports of every proof file.
@@ -165,7 +166,7 @@ Ours is independent, and it goes by another road. But it is not the first.
 ## ADR-008: The empty-grid link is a Lean theorem, on a bit-packed simulator
 
 - **Date:** 2026-11-29
-- **Status:** Accepted
+- **Status:** Accepted. The statement and `blank` moved to `Statements.lean` (ADR-009).
 
 **Context.**
 The README ties `classicWord` to the classic highway by one fact: the ant on an empty grid reads that word from step 9,977 on.
@@ -183,3 +184,39 @@ Until now that fact was checked only by simulation.
 - The empty-grid link is a theorem, with the axioms `propext`, `Classical.choice` and `Quot.sound` only. No claim in the README rests on a simulation any more.
 - `Blank/Check.lean` took 4.0 s and 6.6 s in two builds. A full build of the project, Mathlib already built, took 22.3 s with these files (29 Nov 2026).
 - This is not the first Lean proof of the link. Aether-254's `BlankHighway.lean` came earlier (23 Nov 2026, as listed in imfinn's literature report).
+
+## ADR-009: Comment-only edits to the frozen files, and the empty-grid statement among them
+
+- **Date:** 2026-11-29
+- **Status:** Accepted. The owner saw the plan before the edits (comments in the frozen files, the empty-grid statement moved into `Statements.lean`). Merging pull request #4 is the owner's agreement that `CLAUDE.md` asks for.
+
+**Context.**
+- Some definitions and fields in the frozen files had no docstring. `Known.lean` held its five bit lists on lines of 339 to 672 characters, so the 104 letters of `classicWord` were hard to check by eye. `Cnf.lean`, `Encode.lean` and `Emit.lean` had lines over 100 characters too.
+- The empty-grid theorem was stated in `Blank.lean`, next to its proof (ADR-008). It gave the place in the word as `(t + 7) mod 104`, and "no earlier step" as one fact: the letters at steps 9,976 and 10,080 differ.
+- Main's three theorems repeated, unfolded, the three Props of `Statements.lean`.
+- The same cleanup deleted two theorems from `Encode.lean` that nothing used (`prevSlot_succ`, `lastSlot_gap`).
+- The rule in `CLAUDE.md` asks for a new cert run after any change to the files the printed problems depend on. A cert run checks the printed files. An edit that changes no Lean constant prints the same files.
+
+**Decision.**
+- In the frozen files, edit comments and whitespace only.
+  - `Defs.lean`: docstrings for `Rule.turns` and the fields of `State`.
+  - `Cnf.lean`: docstrings for `Clause` and `CNF`; `blockClause` wrapped.
+  - `Known.lean`: docstrings for `classicWord` and the four known bit lists; 13 letters per line; the word in the header split into two lines of 52 letters.
+- Wrap the long lines of `Encode.lean` and `Emit.lean` the same way. In `Emit.lean`, two error messages and the usage text are split by string gaps (`\` at the end of a line), which leave the strings unchanged.
+- Add two definitions to `Statements.lean` and leave its three definitions unchanged:
+  - `blank`, moved unchanged from `Blank.lean`;
+  - `BlankEntersClassic`: the ant on the blank grid settles into a highway of period 104 and shift (-2, 2); from step 9,977 on it reads the letter at place `(t - 9977) mod 104`; and if from some step t₁ on it reads the classic word, started at any place, then t₁ ≥ 9,977.
+- `Blank.lean` proves `rl_blank_classic : BlankEntersClassic`. The new statement says the same as the old one: given its second part, its third part holds exactly when the letters at steps 9,976 and 10,080 differ. A Lean check outside the library proved the two statements equivalent.
+- Main's theorems take the Props as their types (`rl_no_highway_below_104 (hc : CertFacts) : NoHighwayBelow104`, and so on). `main_theorem` keeps its statement.
+- Check these edits with the four checks below instead of a new cert run. Each shows that nothing `emit` prints has changed.
+  1. Constants. A dump of every constant of `Defs`, `Normal`, `Cnf`, `Known`, `Cert`, `Encode`, `Statements` and `Emit` (kind, universe names, type and value, theorems included), made before and after the edits: the 533 constants are identical. The only additions are `blank`, its auxiliary `blank._proof_1`, and `BlankEntersClassic`.
+  2. Compiled code. Of the 26 C files that Lean writes for the library and for `Emit`, only `Statements.c` and `Blank.c` changed, because `blank` moved from one to the other. The C files of `Defs`, `Normal`, `Cnf`, `Known`, `Cert`, `Encode` and `Emit` are byte-identical, so `lake build emit` linked no new `emit`.
+  3. Printed files. `emit all -j 12` printed all 12,753 files again (122 s), and every sha256 equals its line in `sat/results/cert.tsv`. So do the variable and clause counts.
+  4. The deleted theorems. A dump made before and after that deletion showed that the other 505 constants of these files kept their types, and every definition its value. Gone are only the two theorems, their auxiliary constants, and two equation lemmas of `prevSlot` that Lean had made for them.
+
+**Consequences.**
+- `Defs.lean`, `Cnf.lean`, `Known.lean` and `Statements.lean` have new sha256 (`CLAUDE.md`). `Normal.lean` and `Cert.lean` are unchanged.
+- `sat/results/` stays as it is, because the printed files are the same.
+- Every claim is stated in `Statements.lean`. `Check.lean` prints `rl_blank_classic : BlankEntersClassic`, and a reader no longer opens `Blank.lean` to check a statement.
+- `Statements.lean` does not feed the SAT problems, so adding to it needs no cert run.
+- For any edit that changes a constant, the rule in `CLAUDE.md` still asks for a full cert run.

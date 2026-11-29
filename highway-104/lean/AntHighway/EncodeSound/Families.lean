@@ -16,18 +16,6 @@ namespace EncSound
 
 open Enc
 
-/-- A rule has at least one colour. -/
-theorem rule_n_pos (ρ : Rule) : 0 < ρ.n := by
-  unfold Rule.n
-  cases h : ρ.turns with
-  | nil => exact absurd h ρ.ne
-  | cons a l => simp
-
-/-- The letter only depends on the colour modulo `n`. -/
-theorem turnR_mod (ρ : Rule) (c : ℕ) : ρ.turnR (c % ρ.n) = ρ.turnR c := by
-  unfold Rule.turnR
-  rw [Nat.mod_mod]
-
 section Families
 
 variable {ρ : Rule} {P : ℕ} {s : Cell} {e u : ℕ → Bool}

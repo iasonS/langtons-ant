@@ -10,8 +10,8 @@ Public overview: `README.md`. Argument: `PROOF.md`. Decisions: `ADR.md`. All pat
 
 | Path | Contents |
 |---|---|
-| `lean/AntHighway/` | Lean library. Frozen: `Defs`, `Normal`, `Cnf`, `Known`, `Cert`, `Statements`. Proofs: `Basic`, `Rotate`, `Record`, `NormalForm`, `Converse`, `Encode`, `EncodeSound` (+ `EncodeSound/`), `RealAnt`, `Classic`, `Main`. Empty grid: `Blank` (+ `Blank/Sim`, `Blank/Check`), not frozen (ADR-008). |
-| `lean/AntHighway.lean` | Library root. Imports every file, `Blank` included. |
+| `lean/AntHighway/` | Lean library. Frozen: `Defs`, `Normal`, `Cnf`, `Known`, `Cert`, `Statements`. Proofs: `Basic` (shared helpers), `Walks` (walk facts at times 2m, 2m+1), `Rotate`, `Record`, `NormalForm`, `Converse`, `Encode`, `EncodeSound` (+ `EncodeSound/`), `RealAnt`, `Classic` (facts about the classic word), `Sanity` (case-list lengths, `certFacts_iff`), `Main`. Empty grid: `Blank` (+ `Blank/Sim`, `Blank/Check`), proofs only, not frozen (ADR-008); its statement is in `Statements` (ADR-009). |
+| `lean/AntHighway.lean` | Library root. Imports every file, `Blank` included. `lakefile.toml` also builds every module by its glob `AntHighway.*`. |
 | `lean/Check.lean` | `#check` and `#print axioms` of `main_theorem` and `rl_blank_classic`. |
 | `lean/Emit.lean` | `emit`: prints `toDimacs (certCNF P s)` for the cases of `certCases`. Imports only `Cert`. |
 | `sat/cert_driver.py` | emit, CaDiCaL `--lrat`, cake_lpr, one line per case into `sat/results/cert.tsv`. |
@@ -61,25 +61,25 @@ python3 -I sat/tests/timing_hard.py OUTDIR WORKDIR RESULTS       # sweep file: S
 
 ## Frozen files
 
-They fix what is claimed (`Defs`, `Known`, `Statements`) and what is assumed (`Cert`, with `Cnf` and `Normal`). The printed problems depend on `Defs`, `Normal`, `Cnf`, `Known` and `Cert`. Why: ADR-002. Their sha256, recomputed on 29 Nov 2026 (check from `lean/AntHighway/` with `sha256sum -c`):
+They fix what is claimed (`Defs`, `Known`, `Statements`) and what is assumed (`Cert`, with `Cnf` and `Normal`). The printed problems depend on `Defs`, `Normal`, `Cnf`, `Known` and `Cert`. Why: ADR-002. The comment-only edits and the empty-grid statement of 29 Nov 2026: ADR-009. Their sha256, recomputed on 29 Nov 2026 after ADR-009 (check from `lean/AntHighway/` with `sha256sum -c`):
 
 ```
-82fe6fd13936a726bdd4c03022aa2281df02eefcf3f40c4d9cb37c864e1a28e3  Defs.lean
+1724c97b17b9cb0878c6a4f18b932db0c1974c0642fc17b6fc66a4fe7e6f7ea4  Defs.lean
 42599d4c1daddba20b57942b991b8c2f9e0b34c995c0de3481e246b2500ba45b  Normal.lean
-93686c91d1d19a1f399a916028899850634603b0043768ee515b2923d8099f17  Cnf.lean
-0221489517c79645d303c446d29688012fc2784ccecc0c3370ea30797598cc00  Known.lean
+4b7f1cd96568085c93b8ceaaad6431824db34f4898f251bacf630cc29c7efe3c  Cnf.lean
+5934e4d785cf50ffda5e856cbc91b50aa8d256ef303125c6e99f9611484a9fe9  Known.lean
 7d255f26633ad2129ab86bb0a2598de7522c49922db1b9a10829cc39ac1d8ca9  Cert.lean
-dedf6c5ad8d53648e27f8ffe8355b699e09c464f479a6d80fc00b48c8d54f054  Statements.lean
+d07844c75ed905b23923c08e6d634cba09b8bf8292e5cef8704b3ca9585aa1c2  Statements.lean
 ```
 
-`Blank.lean` is not frozen. It holds the statement of `rl_blank_classic` (and `blank`) and its proof (ADR-008).
+`Statements.lean` also holds `blank` and `BlankEntersClassic`, the statement of `rl_blank_classic`. `Blank.lean` is not frozen: it holds only the proof (ADR-008, ADR-009).
 
 ## Rules
 
 - No `native_decide`, no `sorry`, no `implemented_by` or `extern` in the proof. Finite facts use `decide +kernel` (ADR-004).
-- Never edit a frozen file. If one must change: the owner agrees first, a new ADR entry, then the full re-check below.
+- Never edit a frozen file. If one must change: the owner agrees first, a new ADR entry, then the full re-check below. The edits of 29 Nov 2026 to the frozen files, `Encode` and `Emit` (comments and whitespace; two unused theorems deleted from `Encode`; `blank` and `BlankEntersClassic` added to `Statements`) changed no existing definition; ADR-009 says how that was checked instead of a new cert run.
 - After any change to `Encode.lean`, `Cert.lean` or `Known.lean` (or to `Cnf`, `Normal`, `Defs`, `Emit`): rebuild `emit`, run the cert driver into a fresh, empty results folder, check 12,753 of 12,753 `s VERIFIED UNSAT`, and re-check every sha256 against freshly emitted files. Only then replace `sat/results/` and the numbers in `README.md`, `sat/README.md` and `SUMMARY.md`.
-- A change to the statement of `rl_blank_classic` or to `blank` updates the README (the statement and the expected output of `Check.lean`) and the table at the top of `PROOF.md`.
+- `blank` and `BlankEntersClassic` are frozen with `Statements.lean`. A change to them, or to the type of `rl_blank_classic` or `main_theorem`, updates the README (the statements and the expected output of `Check.lean`) and the table at the top of `PROOF.md`.
 - cake_lpr exits 0 even on failure. Success is only the stdout line `s VERIFIED UNSAT`.
 - Numbers in the docs come from measured runs (`cert.tsv`, `SUMMARY.md`, logs), never from memory.
 - A change to architecture, commands or versions updates this file in the same commit. A decision goes into `ADR.md`. Keep the table at the top of `PROOF.md` in step with the Lean names.

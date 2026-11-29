@@ -41,14 +41,18 @@ Notation: `M = P / 2`, `W = P + 1`, `n = ρ.n`, `s = (sx, sy)`. Literals are `pl
 
 ## Variables
 
-| variable    | number                                                         | meaning (true iff)  |
-|-------------|----------------------------------------------------------------|---------------------|
-| `e m`       | `varE P m = m + 1`                       (`m < M`)             | move `2m` goes right |
-| `u m`       | `varU P m = M + m + 1`                   (`m < M`)             | move `2m+1` goes up  |
-| `T r`       | `varT P r = P + r + 1`                   (`r < P`)             | turn `r` is R        |
-| `X m a`     | `varX P m a = 2P+1 + m*W + (a+M).toNat`  (`m ≤ M`, `|a| ≤ M`)  | x after `m` horizontal moves is `a` |
-| `Y m b`     | `varY P m b = 2P+1 + (M+1)*W + m*W + (b+M).toNat` (`m ≤ M`, `|b| ≤ M`) | y after `m` vertical moves is `b` |
-| `G z slot k`| `varG P n z slot k = 2P+1 + 2*((M+1)*W) + (((z.1+M).toNat*W + (z.2+M).toNat)*W + slot)*n + k` (`|z.1|,|z.2| ≤ M`, `slot ≤ P`, `k < n`) | colour of `z` at `slot` is `k` |
+Each variable, its number (for arguments in the range shown), and when it is true:
+
+* `e m`: `varE P m = m + 1` (`m < M`); move `2m` goes right.
+* `u m`: `varU P m = M + m + 1` (`m < M`); move `2m+1` goes up.
+* `T r`: `varT P r = P + r + 1` (`r < P`); turn `r` is R.
+* `X m a`: `varX P m a = 2P+1 + m*W + (a+M).toNat` (`m ≤ M`, `|a| ≤ M`); x after `m` horizontal
+  moves is `a`.
+* `Y m b`: `varY P m b = 2P+1 + (M+1)*W + m*W + (b+M).toNat` (`m ≤ M`, `|b| ≤ M`); y after `m`
+  vertical moves is `b`.
+* `G z slot k`:
+  `varG P n z slot k = 2P+1 + 2*((M+1)*W) + (((z.1+M).toNat*W + (z.2+M).toNat)*W + slot)*n + k`
+  (`|z.1|,|z.2| ≤ M`, `slot ≤ P`, `k < n`); the colour of `z` at `slot` is `k`.
 
 Slots of the colour rows of a cell `z`: slot `0` = its colour at the start of the period
 (`g^0` of PROOF.md); slot `r + 1` = its colour after time `r`, used only for the times `r` with
@@ -65,8 +69,8 @@ are allowed. At `P = 104`, `n = 2` the largest possible number is `2,326,588`.
 4. `famWalkX P s = walkClauses P (inXR P s) (varX P) (varE P) 1` — (C3) for x: for `m < M`,
    `walkFwd`: for `a` in row `m`: `X m a ∧ e m → X (m+1) (a+1)` (or `¬(X m a ∧ e m)` if `a+1`
    is not in row `m+1`), `X m a ∧ ¬e m → X (m+1) (a-1)` (or the forbidding clause);
-   `walkBwd`: for `a'` in row `m+1`: `X (m+1) a' ∧ e m → X m (a'-1)`, `X (m+1) a' ∧ ¬e m → X m (a'+1)`
-   (or the forbidding clauses).
+   `walkBwd`: for `a'` in row `m+1`: `X (m+1) a' ∧ e m → X m (a'-1)`,
+   `X (m+1) a' ∧ ¬e m → X m (a'+1)` (or the forbidding clauses).
 5. `famRowsX P s = rowClauses P (inXR P s) (varX P)` — row clauses for x: for `m ≤ M`,
    at least one `X m a` of the row, and `¬X m a ∨ ¬X m a'` for row members `a < a'`.
 6. `famWalkY P s = walkClauses P (inYR P s) (varY P) (varU P) (-1)` — (C3) for y
@@ -93,7 +97,8 @@ the CNF is unsatisfiable anyway).
 For a normal word `(e, u)` of `(ρ, P, s)`:
 * `e m ↦ e m`, `u m ↦ u m`, `T r ↦ wtau e u r`;
 * `X m a ↦ decide (a = walkX e m)`, `Y m b ↦ decide (b = walkY u m)`;
-* `G z slot k ↦ decide (k = (wB e u P s z + ((Finset.range slot).filter (fun r' => wq e u r' = z)).card) % n)`;
+* `G z slot k ↦`
+  `decide (k = (wB e u P s z + ((Finset.range slot).filter (fun r' => wq e u r' = z)).card) % n)`;
 * every other number: anything (say `false`).
 `decode P n v` (below) recovers the meaning of a variable number; the lemmas `decode_varE`,
 `decode_varU`, `decode_varT`, `decode_varX`, `decode_varY`, `decode_varG` say it inverts the
@@ -278,7 +283,8 @@ def famC5 (ρ : Rule) (P : ℕ) (s : Cell) : CNF :=
 when there is no next cell. -/
 def startClauses (n : ℕ) (g0 : ℕ → ℕ) : Option (ℕ → ℕ) → CNF
   | none => [plit (g0 0)] :: (List.range' 1 (n - 1)).map (fun k => [nlit (g0 k)])
-  | some f => (List.range n).flatMap (fun k => [[nlit (g0 k), plit (f k)], [plit (g0 k), nlit (f k)]])
+  | some f => (List.range n).flatMap (fun k =>
+      [[nlit (g0 k), plit (f k)], [plit (g0 k), nlit (f k)]])
 
 /-- (C6) the start picture: `g^0(z) = g^last(next(z))`, or colour `0`. -/
 def famC6 (ρ : Rule) (P : ℕ) (s : Cell) : CNF :=
@@ -301,8 +307,8 @@ Numbering: `decode` and `decode_varE` ... `decode_varG`; the induced assignment 
 `wordAssign_varE` ... `wordAssign_varG`; positivity `var*_pos`; literals `litTrue_plit`,
 `litTrue_nlit`. Region: `mem_coords`, `inXR_iff`, `inYR_iff`, `inXR_bound`,
 `inYR_bound`, `mem_row`, `mem_xrow`, `mem_yrow`, `inReg_iff`, `inReg_box`, `inReg_above`,
-`inCells_iff`, `mem_cells`, `mem_visits`. Slots: `prevSlot_le`, `prevSlot_gap`, `prevSlot_succ`,
-`lastSlot_le`, `lastSlot_gap`. Next cell: `nextJ_some`, `nextJ_none`. Shape: `encode_eq`,
+`inCells_iff`, `mem_cells`, `mem_visits`. Slots: `prevSlot_le`, `prevSlot_gap`,
+`lastSlot_le`. Next cell: `nextJ_some`, `nextJ_none`. Shape: `encode_eq`,
 `mem_encode` and one membership lemma per family (`mem_famC2`, `mem_walkClauses`, `mem_walkFwd`,
 `mem_walkBwd`, `mem_rowClauses`, `mem_exactlyOne`, `mem_famC4start`, `mem_famC4visit`,
 `mem_visitClauses`, `mem_famC5`, `mem_startClauses_none`, `mem_startClauses_some`, `mem_famC6`).
@@ -370,7 +376,8 @@ theorem decode_varU {P n m : ℕ} (hm : m < P / 2) : decode P n (varU P m) = .u 
 
 theorem decode_varT {P n r : ℕ} (hr : r < P) : decode P n (varT P r) = .T r := by
   unfold decode varT
-  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega)]
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    ite_eq_right (by omega), ite_eq_left (by omega)]
   congr 1
   omega
 
@@ -396,7 +403,8 @@ theorem decode_varX {P n m : ℕ} {a : ℤ} (hm : m ≤ P / 2) (ha : -((P / 2 : 
   have hj : (a + ((P / 2 : ℕ) : ℤ)).toNat < P + 1 := by omega
   have hlt := radix_lt (W := P + 1) hj hm
   unfold decode varX
-  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    ite_eq_right (by omega), ite_eq_right (by omega)]
   have hw : 2 * P + 1 + m * (P + 1) + (a + ((P / 2 : ℕ) : ℤ)).toNat - (2 * P + 1)
       = (a + ((P / 2 : ℕ) : ℤ)).toNat + m * (P + 1) := by omega
   rw [hw]
@@ -408,7 +416,8 @@ theorem decode_varY {P n m : ℕ} {b : ℤ} (hm : m ≤ P / 2) (hb : -((P / 2 : 
   have hj : (b + ((P / 2 : ℕ) : ℤ)).toNat < P + 1 := by omega
   have hlt := radix_lt (W := P + 1) hj hm
   unfold decode varY
-  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    ite_eq_right (by omega), ite_eq_right (by omega)]
   have hw : 2 * P + 1 + (P / 2 + 1) * (P + 1) + m * (P + 1) + (b + ((P / 2 : ℕ) : ℤ)).toNat
       - (2 * P + 1) = (P / 2 + 1) * (P + 1) + ((b + ((P / 2 : ℕ) : ℤ)).toNat + m * (P + 1)) := by
     omega
@@ -433,9 +442,10 @@ theorem decode_varG {P n : ℕ} {z : Cell} {slot k : ℕ}
   generalize (x + ((P / 2 : ℕ) : ℤ)).toNat = jx at hjx ex ⊢
   generalize (y + ((P / 2 : ℕ) : ℤ)).toNat = jy at hjy ey ⊢
   have hc_lt : jy + jx * (P + 1) < (P + 1) * (P + 1) := radix_lt hjy (Nat.le_of_lt_succ hjx)
-  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
-  have hw : 2 * P + 1 + 2 * ((P / 2 + 1) * (P + 1)) + (((jx * (P + 1) + jy) * (P + 1) + slot) * n + k)
-      - (2 * P + 1) = (P / 2 + 1) * (P + 1) +
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+    ite_eq_right (by omega), ite_eq_right (by omega)]
+  have hw : 2 * P + 1 + 2 * ((P / 2 + 1) * (P + 1)) +
+      (((jx * (P + 1) + jy) * (P + 1) + slot) * n + k) - (2 * P + 1) = (P / 2 + 1) * (P + 1) +
         ((P / 2 + 1) * (P + 1) + (k + (slot + (jy + jx * (P + 1)) * (P + 1)) * n)) := by
     have : ((jx * (P + 1) + jy) * (P + 1) + slot) * n + k
         = k + (slot + (jy + jx * (P + 1)) * (P + 1)) * n := by ring
@@ -495,7 +505,8 @@ theorem wordAssign_varG {ρ : Rule} {P : ℕ} {s : Cell} {e u : ℕ → Bool} {z
     (h2 : -((P / 2 : ℕ) : ℤ) ≤ z.2) (h2' : z.2 ≤ ((P / 2 : ℕ) : ℤ))
     (hslot : slot ≤ P) (hk : k < ρ.n) :
     wordAssign ρ P s e u (varG P ρ.n z slot k) =
-      decide (k = (wB e u P s z + ((Finset.range slot).filter (fun r' => wq e u r' = z)).card) % ρ.n) := by
+      decide (k = (wB e u P s z +
+        ((Finset.range slot).filter (fun r' => wq e u r' = z)).card) % ρ.n) := by
   simp only [wordAssign, decode_varG h1 h1' h2 h2' hslot hk, Meaning.eval]
 
 /-! ### Variable numbers are positive -/
@@ -526,7 +537,8 @@ theorem inXR_iff {P : ℕ} {s : Cell} {m : ℕ} {a : ℤ} :
 
 theorem inYR_iff {P : ℕ} {s : Cell} {m : ℕ} {b : ℤ} :
     inYR P s m b = true ↔ ((b + m) % 2 = 0 ∧ -(m : ℤ) ≤ b ∧ b ≤ m ∧
-      b - s.2 ≤ ((P / 2 : ℕ) : ℤ) - m ∧ s.2 - b ≤ ((P / 2 : ℕ) : ℤ) - m ∧ (m = P / 2 ∨ s.2 < b)) := by
+      b - s.2 ≤ ((P / 2 : ℕ) : ℤ) - m ∧ s.2 - b ≤ ((P / 2 : ℕ) : ℤ) - m ∧
+      (m = P / 2 ∨ s.2 < b)) := by
   simp [inYR]
 
 theorem inXR_bound {P : ℕ} {s : Cell} {m : ℕ} {a : ℤ} (h : inXR P s m a = true) :
@@ -638,23 +650,7 @@ theorem prevSlot_gap {P : ℕ} {s : Cell} (z : Cell) :
       · subst h
         simpa using ‹¬inReg P s r' z = true›
 
-/-- A positive slot comes from a visitable time: `prevSlot z r = r' + 1` with `z ∈ Reg(r')`, `r' < r`. -/
-theorem prevSlot_succ {P : ℕ} {s : Cell} (z : Cell) :
-    ∀ r r', prevSlot P s z r = r' + 1 → r' < r ∧ inReg P s r' z = true
-  | 0, _, h => by simp [prevSlot] at h
-  | r + 1, r', h => by
-    unfold prevSlot at h
-    split at h
-    · obtain rfl : r = r' := by omega
-      exact ⟨Nat.lt_succ_self _, ‹_›⟩
-    · have := prevSlot_succ z r r' h
-      exact ⟨Nat.lt_succ_of_lt this.1, this.2⟩
-
 theorem lastSlot_le {P : ℕ} {s : Cell} (z : Cell) : lastSlot P s z ≤ P := prevSlot_le z P
-
-/-- No visitable time of `z` lies in `[lastSlot z, P)`. -/
-theorem lastSlot_gap {P : ℕ} {s : Cell} (z : Cell) {r' : ℕ} (h1 : lastSlot P s z ≤ r')
-    (h2 : r' < P) : inReg P s r' z = false := prevSlot_gap z P r' h1 h2
 
 /-! ### The next cell along `s` -/
 
@@ -803,7 +799,8 @@ theorem mem_startClauses_some {n : ℕ} {g0 f : ℕ → ℕ} {C : Clause} :
 theorem mem_famC6 {ρ : Rule} {P : ℕ} {s : Cell} {C : Clause} :
     C ∈ famC6 ρ P s ↔ ∃ z, inCells P s z = true ∧
       C ∈ startClauses ρ.n (varG P ρ.n z 0)
-        ((nextJ P s z).map (fun j : ℕ => varG P ρ.n (z + (j : ℤ) • s) (lastSlot P s (z + (j : ℤ) • s)))) := by
+        ((nextJ P s z).map (fun j : ℕ =>
+          varG P ρ.n (z + (j : ℤ) • s) (lastSlot P s (z + (j : ℤ) • s)))) := by
   simp only [famC6, List.mem_flatMap, mem_cells]
 
 end Enc

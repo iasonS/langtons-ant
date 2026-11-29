@@ -1,4 +1,5 @@
 import AntHighway.Basic
+import AntHighway.Walks
 
 /-!
 # Theorem A, from highways to normal words (PROOF.md section 5, "=>")
@@ -15,59 +16,7 @@ def eOf (p : ℤ → Cell) (m : ℕ) : Bool := decide ((p (2 * (m : ℤ) + 1)).1
 def uOf (p : ℤ → Cell) (m : ℕ) : Bool :=
   decide ((p (2 * (m : ℤ) + 2)).2 = (p (2 * (m : ℤ) + 1)).2 - 1)
 
-/-! ## Counting times block by block -/
-
-/-- The times in `[-(n P), 0)` at which `g` hits `z`, counted block by block:
-block `j` (`1 ≤ j ≤ n`) is `[-(j P), -(j P) + P)`. -/
-theorem nf_card_filter_Ico_neg_blocks (g : ℤ → Cell) (z : Cell) (P : ℕ) : ∀ n : ℕ,
-    ((Finset.Ico (-((n : ℤ) * P)) 0).filter (fun t => g t = z)).card =
-      ∑ j ∈ Finset.Icc 1 n,
-        ((Finset.range P).filter (fun r' : ℕ => g ((r' : ℤ) - (j : ℤ) * P) = z)).card
-  | 0 => by simp
-  | n + 1 => by
-    rw [Finset.sum_Icc_succ_top (by omega), ← nf_card_filter_Ico_neg_blocks g z P n]
-    have hN : (0 : ℤ) ≤ (n : ℤ) * P := by positivity
-    have e1 : ((n + 1 : ℕ) : ℤ) * P = (n : ℤ) * P + P := by push_cast; ring
-    have hsplit : Finset.Ico (-(((n + 1 : ℕ) : ℤ) * P)) 0 =
-        Finset.Ico (-(((n + 1 : ℕ) : ℤ) * P)) (-((n : ℤ) * P)) ∪
-          Finset.Ico (-((n : ℤ) * P)) 0 := by
-      rw [Finset.Ico_union_Ico_eq_Ico] <;> omega
-    have hblock : ((Finset.Ico (-(((n + 1 : ℕ) : ℤ) * P)) (-((n : ℤ) * P))).filter
-        (fun t => g t = z)).card =
-        ((Finset.range P).filter (fun r' : ℕ => g ((r' : ℤ) - ((n + 1 : ℕ) : ℤ) * P) = z)).card := by
-      apply Finset.card_nbij' (fun t : ℤ => (t + ((n + 1 : ℕ) : ℤ) * P).toNat)
-        (fun r' : ℕ => (r' : ℤ) - ((n + 1 : ℕ) : ℤ) * P)
-      · intro t ht
-        simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_Ico, Finset.mem_range] at ht ⊢
-        refine ⟨by omega, ?_⟩
-        rw [show (((t + ((n + 1 : ℕ) : ℤ) * P).toNat : ℕ) : ℤ) - ((n + 1 : ℕ) : ℤ) * P = t by
-          omega]
-        exact ht.2
-      · intro r' hr'
-        simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_Ico, Finset.mem_range] at hr' ⊢
-        exact ⟨⟨by omega, by omega⟩, hr'.2⟩
-      · intro t ht
-        simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_Ico] at ht
-        dsimp only
-        omega
-      · intro r' _
-        dsimp only
-        omega
-    rw [hsplit, Finset.filter_union, Finset.card_union_of_disjoint
-      (Finset.disjoint_filter_filter (Finset.Ico_disjoint_Ico_consecutive _ _ _)), hblock]
-    omega
-
 namespace IsHighway
-
-/-- The turn taken at `t` is the letter read at `t`. -/
-theorem nf_hTurn_eq_turnR (H : IsHighway ρ P s p h) (t : ℤ) :
-    hTurn h t = ρ.turnR (visits p t) := by
-  unfold hTurn
-  rw [H.turn t]
-  generalize ρ.turnR (visits p t) = b
-  generalize h t = k
-  revert k
-  cases b <;> decide
 
 /-- The turns are `P`-periodic. -/
 theorem nf_hTurn_add_mul (H : IsHighway ρ P s p h) (t k : ℤ) :
@@ -125,14 +74,13 @@ theorem nf_head_ver (H : IsHighway ρ P s p h) (hh0 : h 0 = 0) (m : ℕ) :
   unfold uOf
   rcases hk with hk | hk <;> rw [hk] at mv ⊢ <;> rw [mv] <;> simp [dir, sub_eq_add_neg]
 
-/-- The heading at time `2m`: up at `0`, else up iff `u (m-1)`. -/
+/-- The heading at time `2m`: up iff `upBit (uOf p) m` (up at `0`, else up iff `u (m-1)`). -/
 theorem nf_head_even_formula (H : IsHighway ρ P s p h) (hh0 : h 0 = 0) (m : ℕ) :
-    h (2 * (m : ℤ)) = if (if m = 0 then true else uOf p (m - 1)) then 0 else 2 := by
+    h (2 * (m : ℤ)) = if upBit (uOf p) m then 0 else 2 := by
   rcases m with _ | m
-  · simp [hh0]
+  · simp [hh0, upBit_zero]
   · rw [show (2 * ((m + 1 : ℕ) : ℤ)) = 2 * (m : ℤ) + 2 by push_cast; ring,
-      (H.nf_head_ver hh0 m).1]
-    simp
+      (H.nf_head_ver hh0 m).1, upBit_succ]
 
 /-- The path on `[0, ∞)` is the two interleaved walks. -/
 theorem nf_walk (H : IsHighway ρ P s p h) (h0 : p 0 = 0) (hh0 : h 0 = 0) (m : ℕ) :
@@ -159,16 +107,10 @@ theorem nf_walk (H : IsHighway ρ P s p h) (h0 : p 0 = 0) (hh0 : h 0 = 0) (m : �
 theorem nf_p_nat (H : IsHighway ρ P s p h) (h0 : p 0 = 0) (hh0 : h 0 = 0) (r : ℕ) :
     p r = wq (eOf p) (uOf p) r := by
   obtain ⟨m, rfl | rfl⟩ := Nat.even_or_odd' r
-  · have h1 : (2 * m) / 2 = m := by omega
-    have h2 : (2 * m) % 2 = 0 := by omega
-    unfold wq
-    rw [h1, h2, add_zero]
+  · rw [wq_even]
     push_cast
     exact (H.nf_walk h0 hh0 m).1
-  · have h1 : (2 * m + 1) / 2 = m := by omega
-    have h2 : (2 * m + 1) % 2 = 1 := by omega
-    unfold wq
-    rw [h1, h2]
+  · rw [wq_odd]
     push_cast
     exact (H.nf_walk h0 hh0 m).2
 
@@ -176,52 +118,35 @@ theorem nf_p_nat (H : IsHighway ρ P s p h) (h0 : p 0 = 0) (hh0 : h 0 = 0) (r : 
 theorem nf_hTurn_nat (H : IsHighway ρ P s p h) (hh0 : h 0 = 0) (r : ℕ) :
     hTurn h r = wtau (eOf p) (uOf p) r := by
   obtain ⟨m, rfl | rfl⟩ := Nat.even_or_odd' r
-  · have h1 : (2 * m) / 2 = m := by omega
-    have h2 : (2 * m) % 2 = 0 := by omega
-    have hc : (((2 * m : ℕ) : ℤ)) = 2 * (m : ℤ) := by push_cast; ring
-    unfold hTurn wtau
-    rw [h1, h2, hc, ite_eq_left rfl, (H.nf_head_hor hh0 m).1, H.nf_head_even_formula hh0 m]
+  · unfold hTurn
+    push_cast
+    rw [wtau_even, (H.nf_head_hor hh0 m).1, H.nf_head_even_formula hh0 m]
     generalize eOf p m = a
-    generalize (if m = 0 then true else uOf p (m - 1)) = b
+    generalize upBit (uOf p) m = b
     cases a <;> cases b <;> decide
-  · have h1 : (2 * m + 1) / 2 = m := by omega
-    have h2 : (2 * m + 1) % 2 = 1 := by omega
-    have hc : (((2 * m + 1 : ℕ) : ℤ)) = 2 * (m : ℤ) + 1 := by push_cast; ring
-    unfold hTurn wtau
-    rw [h1, h2, hc, show 2 * (m : ℤ) + 1 + 1 = 2 * (m : ℤ) + 2 by ring,
-      (H.nf_head_hor hh0 m).1, (H.nf_head_ver hh0 m).1, ite_eq_right Nat.one_ne_zero]
+  · unfold hTurn
+    push_cast
+    rw [wtau_odd, show 2 * (m : ℤ) + 1 + 1 = 2 * (m : ℤ) + 2 by ring, (H.nf_head_hor hh0 m).1,
+      (H.nf_head_ver hh0 m).1]
     generalize eOf p m = a
     generalize uOf p m = b
     cases a <;> cases b <;> decide
-
-/-- The earlier visits of a time `r ≥ 0` lie in `[-(P P), r)`. -/
-theorem nf_visits_eq_Ico (H : IsHighway ρ P s p h) (r : ℕ) :
-    visits p r = ((Finset.Ico (-((P : ℤ) * P)) (r : ℤ)).filter (fun t => p t = p r)).card := by
-  unfold visits
-  rw [← Set.ncard_coe_finset]
-  congr 1
-  ext t
-  simp only [Set.mem_ofPred_eq, Finset.coe_filter, Finset.mem_Ico]
-  constructor
-  · rintro ⟨hlt, heq⟩
-    have := H.visit_window hlt heq
-    exact ⟨⟨by omega, hlt⟩, heq⟩
-  · rintro ⟨⟨_, hlt⟩, heq⟩
-    exact ⟨hlt, heq⟩
 
 /-- The count of step (6): for `r ≥ 0` (in particular `0 ≤ r < P`), the visits before `r` are
 the start picture (earlier periods, at most `P` back by `visit_window`) plus the earlier visits
 since time 0. -/
 theorem nf_visits_eq_wcol (H : IsHighway ρ P s p h) (h0 : p 0 = 0) (hh0 : h 0 = 0) (r : ℕ) :
     visits p r = wcol (eOf p) (uOf p) P s r := by
-  rw [H.nf_visits_eq_Ico r]
-  have hsplit : Finset.Ico (-((P : ℤ) * P)) (r : ℤ) =
-      Finset.Ico (-((P : ℤ) * P)) 0 ∪ Finset.Ico 0 (r : ℤ) := by
-    have : (0 : ℤ) ≤ (P : ℤ) * P := by positivity
-    rw [Finset.Ico_union_Ico_eq_Ico] <;> omega
-  rw [hsplit, Finset.filter_union, Finset.card_union_of_disjoint
-    (Finset.disjoint_filter_filter (Finset.Ico_disjoint_Ico_consecutive _ _ _)),
-    nf_card_filter_Ico_neg_blocks p (p r) P P]
+  have hPP : (0 : ℤ) ≤ (P : ℤ) * P := by positivity
+  -- the window `[-(P P), r)`: the `P` periods before time 0, then `[0, r)`
+  have hblocks := card_filter_Ico_blocks p (p r) P 0 P
+  have hnow := card_filter_Ico_eq_range p (p r) 0 r
+  simp only [zero_sub, neg_mul, zero_mul, zero_add, add_zero] at hblocks hnow
+  have h1 : -((P : ℤ) * P) ≤ 0 := by omega
+  have h2 : (0 : ℤ) ≤ r := by omega
+  rw [H.visits_eq_card (a := -((P : ℤ) * P)) (by omega), ← Finset.Ico_union_Ico_eq_Ico h1 h2,
+    Finset.filter_union, Finset.card_union_of_disjoint
+      (Finset.disjoint_filter_filter (Finset.Ico_disjoint_Ico_consecutive _ _ _)), hblocks, hnow]
   unfold wcol wB wF
   congr 1
   · -- the earlier periods: block `j` back is `F (q r + j s)`
@@ -230,27 +155,13 @@ theorem nf_visits_eq_wcol (H : IsHighway ρ P s p h) (h0 : p 0 = 0) (hh0 : h 0 =
     congr 1
     apply Finset.filter_congr
     intro r' _
-    rw [show ((r' : ℤ) - (j : ℤ) * P) = r' + (-(j : ℤ)) * P by ring, H.per_pos_mul,
+    rw [show (r' : ℤ) + -((j : ℤ) * P) = r' + (-(j : ℤ)) * P by ring, H.per_pos_mul,
       H.nf_p_nat h0 hh0, H.nf_p_nat h0 hh0, neg_smul, ← sub_eq_add_neg, sub_eq_iff_eq_add]
   · -- this period
-    apply Finset.card_nbij' (fun t : ℤ => t.toNat) (fun r' : ℕ => (r' : ℤ))
-    · intro t ht
-      simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_Ico, Finset.mem_range] at ht ⊢
-      refine ⟨by omega, ?_⟩
-      rw [← H.nf_p_nat h0 hh0, ← H.nf_p_nat h0 hh0, Int.toNat_of_nonneg ht.1.1]
-      exact ht.2
-    · intro r' hr'
-      simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_Ico, Finset.mem_range] at hr' ⊢
-      refine ⟨⟨by omega, by omega⟩, ?_⟩
-      rw [H.nf_p_nat h0 hh0, H.nf_p_nat h0 hh0]
-      exact hr'.2
-    · intro t ht
-      simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_Ico] at ht
-      dsimp only
-      omega
-    · intro r' _
-      dsimp only
-      omega
+    congr 1
+    apply Finset.filter_congr
+    intro r' _
+    rw [H.nf_p_nat h0 hh0, H.nf_p_nat h0 hh0]
 
 end IsHighway
 
@@ -271,12 +182,8 @@ theorem IsHighway.normalWord (H : IsHighway ρ P s p h) (hQ : InQ s) (h0 : p 0 =
   -- (7) the turns, at every time
   have hT : ∀ t : ℤ, hTurn h t = wtau (eOf p) (uOf p) (t % (P : ℤ)).toNat := by
     intro t
-    have hPz : (0 : ℤ) < P := by exact_mod_cast hP
-    have h1 := Int.emod_nonneg t (ne_of_gt hPz)
-    have e : hTurn h t = hTurn h (t % P) := by
-      conv_lhs => rw [← Int.emod_add_ediv_mul t P]
-      exact H.nf_hTurn_add_mul _ _
-    rw [e, ← H.nf_hTurn_nat hh0, Int.toNat_of_nonneg h1]
+    obtain ⟨r, k, hr, rfl⟩ := exists_decomp hP t
+    rw [emod_toNat_eval hr, H.nf_hTurn_add_mul, H.nf_hTurn_nat hh0]
   -- (3) the shift is a case
   have hs : s ∈ shifts P := by
     rw [mem_shifts]
@@ -312,7 +219,7 @@ theorem IsHighway.normalWord (H : IsHighway ρ P s p h) (hQ : InQ s) (h0 : p 0 =
   -- (6) N3
   have hN3 : ∀ r, r < P → wtau (eOf p) (uOf p) r = ρ.turnR (wcol (eOf p) (uOf p) P s r) := by
     intro r _
-    rw [← H.nf_hTurn_nat hh0, H.nf_hTurn_eq_turnR, H.nf_visits_eq_wcol h0 hh0 r]
+    rw [← H.nf_hTurn_nat hh0, H.hTurn_eq_turnR, H.nf_visits_eq_wcol h0 hh0 r]
   exact ⟨hs, ⟨by rw [hwalkM], by rw [hwalkM], hN1u, hN2, hN3⟩, hT⟩
 
 end AntHighway

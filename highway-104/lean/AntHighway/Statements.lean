@@ -2,11 +2,18 @@ import AntHighway.Defs
 import AntHighway.Known
 
 /-!
-# The three results, stated with nothing but the definitions
+# The results, stated with nothing but the definitions
 
-This file imports only `Defs` (the ant) and `Known` (the classic word), so nothing proved
-elsewhere can change what these statements mean. `Main.lean` proves them:
-`main_theorem : (CertFacts → NoHighwayBelow104 ∧ Highway104IsClassic) ∧ ClassicExists`.
+This file imports only `Defs` (the ant) and `Known` (the classic word; it imports `Normal`), so
+nothing proved elsewhere can change what these statements mean.
+
+* `NoHighwayBelow104`, `Highway104IsClassic`, `ClassicExists`: `Main.lean` proves
+  `main_theorem : (CertFacts → NoHighwayBelow104 ∧ Highway104IsClassic) ∧ ClassicExists`.
+* `BlankEntersClassic`, about the ant on the blank grid `blank`: `Blank.lean` proves
+  `rl_blank_classic : BlankEntersClassic`.
+
+`classicWord` has 104 letters (`classicWord_length` in `Classic.lean`), so the default `false`
+of `getD` is never read.
 
 THIS FILE IS FROZEN.
 -/
@@ -29,5 +36,17 @@ ever, moving by `(2,-2)` every 104 steps. -/
 def ClassicExists : Prop :=
   ∃ σ : State, FinitePicture σ ∧ EventuallyHighway RL σ 104 (2, -2) ∧
     ∃ j : ℕ, ∀ t : ℕ, turnAt RL σ t = classicWord.getD ((t + j) % 104) false
+
+/-- The blank grid: every colour 0, the ant at `(0,0)` heading up. -/
+def blank : State := { grid := fun _ => 0, pos := (0, 0), head := 0 }
+
+/-- The classic ant on the blank grid settles into a highway of period 104 and shift `(-2,2)`;
+from step 9977 on it reads the classic word from its first letter; and it reads the classic
+word, started at any place, from no earlier step on. -/
+def BlankEntersClassic : Prop :=
+  EventuallyHighway RL blank 104 (-2, 2) ∧
+    (∀ t : ℕ, 9977 ≤ t → turnAt RL blank t = classicWord.getD ((t - 9977) % 104) false) ∧
+    ∀ t₁ j : ℕ, (∀ t : ℕ, t₁ ≤ t → turnAt RL blank t = classicWord.getD ((t + j) % 104) false) →
+      9977 ≤ t₁
 
 end AntHighway

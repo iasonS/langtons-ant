@@ -1,4 +1,6 @@
 import AntHighway.Encode
+import AntHighway.Basic
+import AntHighway.Walks
 
 /-!
 # Facts about a normal word (PROOF.md section 6), for the soundness of `encode`
@@ -18,53 +20,6 @@ namespace AntHighway
 namespace EncSound
 
 open Enc
-
-/-! ### Walks of unit steps -/
-
-theorem walkX_succ (e : ℕ → Bool) (m : ℕ) :
-    walkX e (m + 1) = walkX e m + if e m then 1 else -1 := rfl
-
-theorem walkY_succ (u : ℕ → Bool) (m : ℕ) :
-    walkY u (m + 1) = walkY u m + if u m then -1 else 1 := rfl
-
-theorem walkX_step (e : ℕ → Bool) (m : ℕ) :
-    walkX e (m + 1) = walkX e m + 1 ∨ walkX e (m + 1) = walkX e m - 1 := by
-  rw [walkX_succ]
-  cases e m <;> simp [sub_eq_add_neg]
-
-theorem walkY_step (u : ℕ → Bool) (m : ℕ) :
-    walkY u (m + 1) = walkY u m + 1 ∨ walkY u (m + 1) = walkY u m - 1 := by
-  rw [walkY_succ]
-  cases u m <;> simp [sub_eq_add_neg]
-
-/-- A walk of unit steps from `0`: parity and size after `m` steps. -/
-theorem unit_walk {w : ℕ → ℤ} (h0 : w 0 = 0)
-    (hstep : ∀ m, w (m + 1) = w m + 1 ∨ w (m + 1) = w m - 1) (m : ℕ) :
-    (w m + m) % 2 = 0 ∧ -(m : ℤ) ≤ w m ∧ w m ≤ m := by
-  induction m with
-  | zero => simp [h0]
-  | succ m ih =>
-    rcases hstep m with h | h <;> rw [h] <;> push_cast <;> omega
-
-/-- A walk of unit steps moves at most `k` in `k` steps. -/
-theorem unit_walk_diff {w : ℕ → ℤ}
-    (hstep : ∀ m, w (m + 1) = w m + 1 ∨ w (m + 1) = w m - 1) (m k : ℕ) :
-    w (m + k) - w m ≤ k ∧ w m - w (m + k) ≤ k := by
-  induction k with
-  | zero => simp
-  | succ k ih =>
-    rw [← Nat.add_assoc]
-    rcases hstep (m + k) with h | h <;> rw [h] <;> push_cast <;> omega
-
-/-! ### The shifts -/
-
-theorem shifts_facts {P : ℕ} {s : Cell} (hs : s ∈ shifts P) :
-    0 ≤ s.1 ∧ s.1 ≤ ((P / 2 : ℕ) : ℤ) ∧ s.2 < 0 ∧ -((P / 2 : ℕ) : ℤ) ≤ s.2 := by
-  unfold shifts at hs
-  simp at hs
-  obtain ⟨sx, ⟨hsx, -⟩, a, ⟨ha, ha1, -⟩, rfl⟩ := hs
-  simp only
-  omega
 
 /-! ### The range lemma (PROOF.md section 6) -/
 
@@ -158,7 +113,7 @@ theorem sum_Icc_one_eq_sum_range (g : ℕ → ℕ) (N : ℕ) :
 theorem not_inCells_far (hP2 : P % 2 = 0) (hs : s ∈ shifts P) {z : Cell}
     (hz : z.2 ≤ ((P / 2 : ℕ) : ℤ)) {i : ℕ} (hi : P < i) :
     inCells P s (z + (i : ℤ) • s) = false := by
-  have hsf := shifts_facts hs
+  obtain ⟨-, -, -, hs2, hs2', -⟩ := mem_shifts.mp hs
   rcases hc : inCells P s (z + (i : ℤ) • s) with _ | _
   · rfl
   · exfalso

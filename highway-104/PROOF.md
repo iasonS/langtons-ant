@@ -30,7 +30,7 @@ Files are in `lean/AntHighway/`. Names are in the namespace `AntHighway`; `Enc` 
 | 0. Definition (H1)-(H3) | `Defs.lean` | `dir`, `turnHead`, `visits`, `IsHighway`, `hTurn`; the real ant: `State`, `step`, `run`, `turnAt`, `EventuallyHighway` |
 | 1. Lemma 1 | `Basic.lean` | `IsHighway.even_P`, `IsHighway.shift_parity`, `IsHighway.shift_bound`, `mem_shifts` |
 | 2. Lemma 2 | `Rotate.lean` | `rot_dir`, `IsHighway.rotate`, `IsHighway.rotate_iter`, `hTurn_rotate_iter` |
-| 3. Lemma 3, S(P) | `Normal.lean`, `Rotate.lean`, `Basic.lean` | `InQ`, `rot`, `shifts`, `casesBelow104`; `exists_rot_inQ`; `casesBelow104_length` (12,051), `shifts_104_length` (702) |
+| 3. Lemma 3, S(P) | `Normal.lean`, `Rotate.lean`, `Sanity.lean` | `InQ`, `rot`, `shifts`, `casesBelow104`; `exists_rot_inQ`; `casesBelow104_length` (12,051), `shifts_104_length` (702) |
 | 4. Lemma 4 | `Record.lean` | `IsHighway.shift_time`, `IsHighway.lower_far_back`, `IsHighway.exists_record` |
 | 5. Normal words; Theorem A, "=>" | `Normal.lean`, `NormalForm.lean` | `walkX`, `walkY`, `wq`, `wtau`, `wF`, `wB`, `wcol`, `IsNormalWord`; `IsHighway.normalWord` |
 | 5. Theorem A, "<=" | `Converse.lean` | `highway_of_normalWord` |
@@ -39,12 +39,12 @@ Files are in `lean/AntHighway/`. Names are in the namespace `AntHighway`; `Enc` 
 | 7. The CNF | `Encode.lean`, `Cnf.lean` | `encode` (families `Enc.famC1`, `famC2`, `famC3start`, `famWalkX`, `famRowsX`, `famWalkY`, `famRowsY`, `famC4start`, `famC4visit`, `famC5`, `famC6`), `Enc.decode`; `varE`, `varU`, `varT`, `blockClause` |
 | 7. Theorem B, "a normal word extends to a model" | `EncodeSound.lean`, `EncodeSound/Families.lean`, `EncodeSound/Generic.lean` | `encode_satisfiable`; `EncSound.famC1_sat` and the others (one `_sat` lemma per family), `EncSound.blockClause_sat` |
 | 7. Theorem B, "every model is a normal word, extended in one way" | not formalised | not needed; tested by `sat/tests/enum_models.py` and `sat/tests/compare_rules.py` |
-| 8. What a sweep proves | `Cert.lean`, `Main.lean` | `certCNF`, `certCases`, `CertFacts`; `rl_no_highway_below_104`, `rl_highway_104_is_classic`, `main_theorem` |
-| 8. The two known words at P = 104 | `Known.lean`, `Classic.lean` | `classicWord`, `knownWords`; `known_tau`, `known_normal`, `ClassicCheck.wB_diag` |
+| 8. What a sweep proves | `Cert.lean`, `Sanity.lean`, `Statements.lean`, `Main.lean` | `certCNF`, `certCases`, `CertFacts`; `certFacts_iff`; `NoHighwayBelow104`, `Highway104IsClassic`; `rl_no_highway_below_104`, `rl_highway_104_is_classic`, `main_theorem` |
+| 8. The two known words at P = 104 | `Known.lean`, `Classic.lean` | `classicWord`, `knownWords`; `classicWord_eq_string`, `known_tau`, `known_tau_shift` (one highway: the second word is the first started 10 steps later), `known_normal`, `ClassicCheck.wB_diag` |
 | 9. Real ants | `RealAnt.lean` | `highway_of_eventually` |
-| 9. Finite seed | `RealAnt.lean`, `Main.lean` | `run_of_highway`; `rl_classic_exists` |
+| 9. Finite seed | `RealAnt.lean`, `Statements.lean`, `Main.lean` | `run_of_highway`; `ClassicExists`; `rl_classic_exists` |
 | 10. Diagonal record | not formalised | used only for a second solver sweep |
-| The empty-grid ant (not a section here; README, "The result") | `Blank/Sim.lean`, `Blank/Check.lean`, `Blank.lean` | `BlankSim.BitState`, `BlankSim.rel_run`, `BlankSim.checkFrom_spec`, `BlankSim.kernel_check`; `BlankAux.highway_translate`, `BlankAux.follow`, `BlankAux.HB`; `blank`, `rl_blank_classic` |
+| The empty-grid ant (not a section here; README, "The result") | `Statements.lean`, `Blank/Sim.lean`, `Blank/Check.lean`, `Record.lean`, `Classic.lean`, `Blank.lean` | `blank`, `BlankEntersClassic`; `BlankSim.BitState`, `BlankSim.rel_run`, `BlankSim.checkFrom_spec`, `BlankSim.kernel_check`; `IsHighway.translate`; `rl_turnR`; `BlankAux.follow`, `BlankAux.isHighway_pB`, `rl_blank_classic` |
 
 Where Lean takes a different step:
 

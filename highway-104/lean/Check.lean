@@ -1,8 +1,8 @@
 import AntHighway
 
-/-! Run `lake env lean Check.lean` after `lake build`: it prints the statements of the main
-theorem and of the empty-grid theorem, and the axioms each rests on (expected for both:
-propext, Classical.choice, Quot.sound). -/
+/-! Run `lake env lean Check.lean` after `lake build`: it prints the two top theorems, the main
+theorem and the empty-grid theorem (their statements are in `AntHighway/Statements.lean`), and
+the axioms each rests on (expected for both: propext, Classical.choice, Quot.sound). -/
 
 open AntHighway
 

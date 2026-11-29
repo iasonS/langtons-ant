@@ -76,7 +76,8 @@ cake_lpr and its C wrapper; the record that ties each checked file to the code
 
 ## The statement in Lean
 
-The three claims are stated in [`lean/AntHighway/Statements.lean`](lean/AntHighway/Statements.lean).
+The claims are stated in [`lean/AntHighway/Statements.lean`](lean/AntHighway/Statements.lean):
+the three parts of the theorem, and the empty-grid theorem.
 That file imports only the definitions (`Defs.lean`) and the classic word
 (`Known.lean`, which imports `Normal.lean`).
 None of these adds a notation or an instance.
@@ -93,6 +94,14 @@ def Highway104IsClassic : Prop :=
 def ClassicExists : Prop :=
   ∃ σ : State, FinitePicture σ ∧ EventuallyHighway RL σ 104 (2, -2) ∧
     ∃ j : ℕ, ∀ t : ℕ, turnAt RL σ t = classicWord.getD ((t + j) % 104) false
+
+def blank : State := { grid := fun _ => 0, pos := (0, 0), head := 0 }
+
+def BlankEntersClassic : Prop :=
+  EventuallyHighway RL blank 104 (-2, 2) ∧
+    (∀ t : ℕ, 9977 ≤ t → turnAt RL blank t = classicWord.getD ((t - 9977) % 104) false) ∧
+    ∀ t₁ j : ℕ, (∀ t : ℕ, t₁ ≤ t → turnAt RL blank t = classicWord.getD ((t + j) % 104) false) →
+      9977 ≤ t₁
 ```
 
 [`lean/AntHighway/Main.lean`](lean/AntHighway/Main.lean) proves:
@@ -104,24 +113,19 @@ theorem main_theorem :
 
 CertFacts is defined in [`lean/AntHighway/Cert.lean`](lean/AntHighway/Cert.lean).
 It says that `certCNF P s` has no satisfying assignment,
-for each of the 12,753 cases (P, s) in the list `certCases`.
+for each of the 12,753 cases (P, s) in the list `certCases` (Lean: `certFacts_iff` in `Sanity.lean`).
 
-The empty-grid theorem is stated and proved in [`lean/AntHighway/Blank.lean`](lean/AntHighway/Blank.lean):
+[`lean/AntHighway/Blank.lean`](lean/AntHighway/Blank.lean) proves the empty-grid theorem:
 
 ```lean
-def blank : State := { grid := fun _ => 0, pos := (0, 0), head := 0 }
-
-theorem rl_blank_classic :
-    EventuallyHighway RL blank 104 (-2, 2) ∧
-    (∀ t : ℕ, 9977 ≤ t → turnAt RL blank t = classicWord.getD ((t + 7) % 104) false) ∧
-    turnAt RL blank 9976 ≠ turnAt RL blank 10080
+theorem rl_blank_classic : BlankEntersClassic
 ```
 
 In words: on the empty grid, the ant starts at (0, 0) heading up.
 It settles into a highway of period 104 and shift (-2, 2).
-From step 9,977 on, it reads the classic word from its first letter: at step t it reads place (t + 7) mod 104, and step 9,977 is place 0.
-No earlier step works: the turns at steps 9,976 and 10,080 differ.
-The proof files that `Blank.lean` imports add no notation, and no instance that this statement uses.
+From step 9,977 on, it reads the classic word from its first letter: at step t it reads place (t - 9977) mod 104.
+No earlier step works: if from some step t₁ on the ant reads the classic word, started at any place, then t₁ is at least 9,977.
+Lean proves that last part from the turns at steps 9,976 and 10,080, which differ.
 
 The names, in plain words:
 
@@ -133,9 +137,9 @@ The names, in plain words:
 | `turnAt RL σ t` | `Defs.lean` | The letter the ant reads at step t. `true` is R. |
 | `FinitePicture σ` | `Defs.lean` | Only finitely many cells have a colour other than 0. The start cell and the start heading are free. |
 | `EventuallyHighway RL σ P s` | `Defs.lean` | P > 0, s ≠ (0, 0), and from some step t₀ on, P steps later the ant stands s further on and faces the same way. |
-| `RL` | `Defs.lean` | The classic rule. Colour 0 (white) turns R. Colour 1 (black) turns L. |
-| `classicWord` | `Known.lean` | A fixed list of 104 letters: `LRLLRRRRLLRLLRRRRLLRRRRLLRLRRRRLRLLLLRRRRLRRLRRRRLLLLRLRRRRLRRRRLLLLRLRRRRLRLLRRLLLLRRLLRRRRLLRRLRLLRLLR`. |
-| `blank` | `Blank.lean` | The empty grid: every colour 0, the ant at (0, 0), heading 0 (up). |
+| `RL` | `Defs.lean` | The classic rule. Colour 0 (white) turns R. Colour 1 (black) turns L. Lean: `rl_turnR` in `Classic.lean`, R on every even colour and L on every odd one. |
+| `classicWord` | `Known.lean` | A fixed list of 104 letters: `LRLLRRRRLLRLLRRRRLLRRRRLLRLRRRRLRLLLLRRRRLRRLRRRRLLLLRLRRRRLRRRRLLLLRLRRRRLRLLRRLLLLRRLLRRRRLLRRLRLLRLLR`. Lean: `classicWord_eq_string` in `Classic.lean` checks the list against this string. |
+| `blank` | `Statements.lean` | The empty grid: every colour 0, the ant at (0, 0), heading 0 (up). |
 
 The conventions:
 
@@ -195,13 +199,12 @@ To check the statement, read these files. They are short.
 
 | File | Lines | What it fixes |
 |---|---|---|
-| [`lean/AntHighway/Defs.lean`](lean/AntHighway/Defs.lean) | 105 | The ant: cells, headings, rules, `State`, `step`, `run`, `turnAt`, `FinitePicture`, `EventuallyHighway`. |
-| [`lean/AntHighway/Known.lean`](lean/AntHighway/Known.lean) | 34 | `classicWord`, a list of 104 letters. |
-| [`lean/AntHighway/Statements.lean`](lean/AntHighway/Statements.lean) | 33 | The three claims. |
+| [`lean/AntHighway/Defs.lean`](lean/AntHighway/Defs.lean) | 109 | The ant: cells, headings, rules, `State`, `step`, `run`, `turnAt`, `FinitePicture`, `EventuallyHighway`. |
+| [`lean/AntHighway/Known.lean`](lean/AntHighway/Known.lean) | 63 | `classicWord`, a list of 104 letters. |
+| [`lean/AntHighway/Statements.lean`](lean/AntHighway/Statements.lean) | 52 | The three claims of the theorem, and `blank` and the empty-grid claim. |
 | [`lean/AntHighway/Cert.lean`](lean/AntHighway/Cert.lean) | 28 | The assumption CertFacts. |
-| [`lean/AntHighway/Cnf.lean`](lean/AntHighway/Cnf.lean) | 50 | What "has no solution" means, and how a CNF is printed. |
-| [`lean/Emit.lean`](lean/Emit.lean) | 134 | The program that printed the files that cake_lpr checked. |
-| [`lean/AntHighway/Blank.lean`](lean/AntHighway/Blank.lean) | 290 | Only `blank` (line 32) and the statement of `rl_blank_classic` (lines 246 to 249). The rest is its proof. |
+| [`lean/AntHighway/Cnf.lean`](lean/AntHighway/Cnf.lean) | 54 | What "has no solution" means, and how a CNF is printed. |
+| [`lean/Emit.lean`](lean/Emit.lean) | 138 | The program that printed the files that cake_lpr checked. |
 
 You do not need to read `Encode.lean` or the case list. If either were wrong, the Lean proof would fail, or cake_lpr would reject a proof.
 
@@ -239,11 +242,11 @@ Expected output of `lake env lean Check.lean`:
 ```
 main_theorem : (CertFacts → NoHighwayBelow104 ∧ Highway104IsClassic) ∧ ClassicExists
 'AntHighway.main_theorem' depends on axioms: [propext, Classical.choice, Quot.sound]
-rl_blank_classic : EventuallyHighway RL blank 104 (-2, 2) ∧
-  (∀ (t : ℕ), 9977 ≤ t → turnAt RL blank t = classicWord.getD ((t + 7) % 104) false) ∧
-    turnAt RL blank 9976 ≠ turnAt RL blank 10080
+rl_blank_classic : BlankEntersClassic
 'AntHighway.rl_blank_classic' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
+
+`lake build` prints one warning, twice: `Defs.lean` imports `Mathlib` and Lake suggests Lean's new module system ("consider adding `module`"). It is advice about how files are loaded, not a problem in the proof.
 
 ### 2. Print the 12,753 problems and compare them with the record
 
@@ -310,7 +313,7 @@ All on one PC: Intel Core i9-12900K (24 threads), 31 GiB RAM, Linux.
 | Step | Time or size | Source |
 |---|---|---|
 | `lean/.lake` after `lake exe cache get`, then after `lake build emit` | 7.3 GiB, then 8.1 GiB | a fresh clone, 29 Nov |
-| `lake build` of this project, Mathlib already built | 22.3 s wall (earlier trees without `Blank.lean`: 24.6 s and 36.0 s) | build logs, 29 Nov |
+| `lake build` of this project, Mathlib already built | 23.1 s, 23.2 s and 24.0 s wall in three clean builds after the cleanup (earlier trees: 22.3 s, 24.6 s and 36.0 s) | build logs, 29 Nov |
 | `lake env lean Check.lean` (command 1) | about 2 s; 12.5 s the first time | our runs, 29 Nov |
 | `emit all -j 12` | about 2 min 10 s wall, about 1,300 s CPU | encoder log |
 | `emit all`, one thread | 17 min 33 s | encoder log |
@@ -414,7 +417,7 @@ No human mathematician has refereed it.
 Lean checks the proof. So a reader needs to check only the statement:
 `Defs.lean`, `Statements.lean` and `Cert.lean`, with the short `Known.lean` and `Cnf.lean` they use,
 and `Emit.lean`, which printed the files that cake_lpr checked.
-For the empty-grid theorem, add `blank` and the statement of `rl_blank_classic` in `Blank.lean`.
+`Statements.lean` also states the empty-grid theorem.
 The reader must also trust the tools listed in [What you have to trust](#what-you-have-to-trust-and-what-you-do-not).
 
 The work came in two rounds:
@@ -433,7 +436,7 @@ Paths are relative to this folder, `highway-104/`.
 | [`README.md`](README.md) | This page. |
 | [`PROOF.md`](PROOF.md) | The argument on paper, with a table of where each part is formalised. |
 | `lean/AntHighway/` | Definitions, statements and proofs (Lean 4 and Mathlib). |
-| `lean/AntHighway/Blank.lean`, `lean/AntHighway/Blank/` | The empty-grid theorem and its simulator. |
+| `lean/AntHighway/Blank.lean`, `lean/AntHighway/Blank/` | The proof of the empty-grid theorem, and its simulator. |
 | [`lean/Emit.lean`](lean/Emit.lean) | The program `emit`, which prints the 12,753 SAT problems. |
 | [`lean/Check.lean`](lean/Check.lean) | Prints both theorems and their axioms. |
 | `lean/lakefile.toml`, `lean/lean-toolchain`, `lean/lake-manifest.json` | The Lean project and its pinned versions. |

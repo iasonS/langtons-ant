@@ -13,9 +13,9 @@ namespace AntHighway
 namespace BlankSim
 
 theorem kernel_check :
-    bitLetter (bitRun S0 9976) = false ∧ (bitRun S0 9977).pos = (-15, -10) ∧
-      (bitRun S0 9977).head = 3 ∧ (bitRun S0 9977).g < 2 ^ 3461 ∧
-      checkFrom (bitRun S0 9977) 0 2141 = true := by
+    bitLetter (bitRun s0 9976) = false ∧ (bitRun s0 9977).pos = (-15, -10) ∧
+      (bitRun s0 9977).head = 3 ∧ (bitRun s0 9977).g < 2 ^ 3461 ∧
+      checkFrom (bitRun s0 9977) 0 2141 = true := by
   decide +kernel
 
 end BlankSim

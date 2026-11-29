@@ -9,6 +9,7 @@ rev = "v4.36.0"
 
 [[lean_lib]]
 name = "AntHighway"
+globs = ["AntHighway.*"]
 
 [[lean_exe]]
 name = "emit"

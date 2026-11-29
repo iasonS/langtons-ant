@@ -15,11 +15,13 @@ import AntHighway.Statements
 problem of the case list, as printed by `lake exe emit`, has no solution. Lean proves
 everything else.
 
-* `rl_no_highway_below_104`: the classic ant, started on any finite picture, never settles
-  into a highway with a period below 104.
-* `rl_highway_104_is_classic`: one with period 104 is the classic highway: from some step on the
-  ant reads the classic word, started at some place.
-* `rl_classic_exists`: the classic highway exists (no SAT needed).
+* `rl_no_highway_below_104 : CertFacts → NoHighwayBelow104`: the classic ant, started on any
+  finite picture, never settles into a highway with a period below 104.
+* `rl_highway_104_is_classic : CertFacts → Highway104IsClassic`: one with period 104 is the
+  classic highway: from some step on the ant reads the classic word, started at some place.
+* `rl_classic_exists : ClassicExists`: the classic highway exists (no SAT needed).
+
+The three Props are stated in `Statements.lean`.
 
 The road (helpers in `MainAux`): the real ant gives an abstract highway (`RealAnt`); a quarter
 turn puts its shift in `Q` (`Rotate`); a time shift puts a height record at time 0 with the ant
@@ -50,17 +52,10 @@ theorem normal_road {σ : State} (hσ : FinitePicture σ) {P : ℕ} {s : Cell}
     have := hrec (t' + tr) (by omega)
     simp only [Prod.snd_sub]
     linarith)
-  refine ⟨rot^[k] s, _, _, tr, t₀, H.P_pos, H.even_P, hs, hw, ?_⟩
-  intro t ht
-  obtain ⟨-, e1⟩ := hagree t ht
-  obtain ⟨-, e2⟩ := hagree (t + 1) (by omega)
-  have hc : ((t + 1 : ℕ) : ℤ) = (t : ℤ) + 1 := by omega
-  have hT : turnAt RL σ t = hTurn h (t : ℤ) := by
-    rw [turnAt_eq, hTurn, ← e1, ← e2, hc]
+  refine ⟨rot^[k] s, _, _, tr, t₀, H.P_pos, H.even_P, hs, hw, fun t ht => ?_⟩
   have h3 := hturn ((t : ℤ) - tr)
-  rw [hTurn_shift_time (fun t => h t + Fin.ofNat 4 k) tr, hTurn_rotate_iter h k,
-    sub_add_cancel] at h3
-  rw [hT, h3]
+  rw [hTurn_rot_shift h k tr, sub_add_cancel] at h3
+  rw [RealAnt.turnAt_eq_hTurn (fun t ht => (hagree t ht).2) ht, h3]
 
 /-- Every even period below 104, with a shift of its normal form, is one of the cases. -/
 theorem mem_casesBelow104 {P : ℕ} {s : Cell} (hP : 0 < P) (hPe : Even P) (hlt : P < 104)
@@ -89,21 +84,23 @@ theorem wtau_congr {e u e' u' : ℕ → Bool} {r : ℕ}
 
 end MainAux
 
-theorem rl_no_highway_below_104 (hc : CertFacts) {σ : State} (hσ : FinitePicture σ)
-    {P : ℕ} {s : Cell} (hH : EventuallyHighway RL σ P s) : 104 ≤ P := by
+/-- No highway below period 104 (`NoHighwayBelow104`), given what cake_lpr checks. -/
+theorem rl_no_highway_below_104 (hc : CertFacts) : NoHighwayBelow104 := by
+  intro σ hσ P s hH
   obtain ⟨s', e, u, tr, t₀, hP, hPe, hs, hw, -⟩ := MainAux.normal_road hσ hH
   by_contra hge
   have hlt : P < 104 := not_le.mp hge
   apply hc.1 (P, s') (MainAux.mem_casesBelow104 hP hPe hlt hs)
-  show Satisfiable (certCNF P s')
+  change Satisfiable (certCNF P s')
   have hsat := encode_satisfiable hP hPe hs hw [] (fun k hk => by cases hk)
   have hno : ¬ (P = 104 ∧ s' = (2, -2)) := fun h' => absurd h'.1 (by omega)
   rw [certCNF, ite_eq_right hno]
   exact hsat
 
-theorem rl_highway_104_is_classic (hc : CertFacts) {σ : State} (hσ : FinitePicture σ)
-    {s : Cell} (hH : EventuallyHighway RL σ 104 s) :
-    ∃ t₁ j : ℕ, ∀ t : ℕ, t₁ ≤ t → turnAt RL σ t = classicWord.getD ((t + j) % 104) false := by
+/-- A highway of period 104 is the classic highway (`Highway104IsClassic`), given what cake_lpr
+checks. -/
+theorem rl_highway_104_is_classic (hc : CertFacts) : Highway104IsClassic := by
+  intro σ hσ s hH
   obtain ⟨s', e, u, tr, t₀, hP, hPe, hs, hw, hturn⟩ := MainAux.normal_road hσ hH
   have hk : ∃ k ∈ knownWords, ∀ m, m < 104 / 2 →
       e m = k.1.getD m false ∧ u m = k.2.getD m false := by
@@ -135,33 +132,21 @@ theorem rl_highway_104_is_classic (hc : CertFacts) {σ : State} (hσ : FinitePic
   congr 1
   omega
 
-theorem rl_classic_exists :
-    ∃ σ : State, FinitePicture σ ∧ EventuallyHighway RL σ 104 (2, -2) ∧
-      ∃ j : ℕ, ∀ t : ℕ, turnAt RL σ t = classicWord.getD ((t + j) % 104) false := by
-  have hs : ((2, -2) : Cell) ∈ shifts 104 := by decide +kernel
-  obtain ⟨p, h, H, -, -, hturn⟩ :=
-    highway_of_normalWord (by decide) (by decide) hs known_normal
+/-- The classic highway exists (`ClassicExists`); no SAT problem is needed. -/
+theorem rl_classic_exists : ClassicExists := by
+  obtain ⟨p, h, H, -, -, hturn⟩ := highway_of_normalWord (by decide) (by decide) known_normal
   obtain ⟨σ, hσ, hrun⟩ := run_of_highway H
+  obtain ⟨hE, hT⟩ := RealAnt.eventually_of_highway H 0 (fun n => by rw [zero_add]; exact hrun n)
   obtain ⟨j, hj⟩ := known_tau (knownE1, knownU1) List.mem_cons_self
-  refine ⟨σ, hσ, ⟨by decide, by decide, 0, fun t _ => ?_⟩, j, fun t => ?_⟩
-  · rw [(hrun (t + 104)).1, (hrun t).1, (hrun (t + 104)).2, (hrun t).2]
-    have hc : ((t + 104 : ℕ) : ℤ) = (t : ℤ) + ((104 : ℕ) : ℤ) := by omega
-    rw [hc]
-    exact ⟨H.per_pos t, H.per_head t⟩
-  · have hlt : t % 104 < 104 := Nat.mod_lt _ (by decide)
-    have h1 := hturn (t : ℤ)
-    have h2 := hj (t % 104) hlt
-    have h3 : ((t : ℤ) % ((104 : ℕ) : ℤ)).toNat = t % 104 := by omega
-    rw [h3] at h1
-    have hc : ((t + 1 : ℕ) : ℤ) = (t : ℤ) + 1 := by omega
-    have h4 : (t + j) % 104 = (t % 104 + j) % 104 := by omega
-    rw [turnAt_eq, (hrun (t + 1)).2, (hrun t).2, hc, h4, ← h2, ← h1, hTurn]
+  refine ⟨σ, hσ, hE, j, fun t => ?_⟩
+  have h1 := hturn (t : ℤ)
+  rw [show ((t : ℤ) % ((104 : ℕ) : ℤ)).toNat = t % 104 by omega] at h1
+  rw [show (t + j) % 104 = (t % 104 + j) % 104 by omega, ← hj (t % 104) (Nat.mod_lt _ (by decide)),
+    ← h1, ← hT t, zero_add]
 
 /-- All of it in one statement. `CertFacts` is what cake_lpr checks, file by file. -/
 theorem main_theorem :
     (CertFacts → NoHighwayBelow104 ∧ Highway104IsClassic) ∧ ClassicExists :=
-  ⟨fun hc => ⟨fun _ hσ _ _ hH => rl_no_highway_below_104 hc hσ hH,
-      fun _ hσ _ hH => rl_highway_104_is_classic hc hσ hH⟩,
-    rl_classic_exists⟩
+  ⟨fun hc => ⟨rl_no_highway_below_104 hc, rl_highway_104_is_classic hc⟩, rl_classic_exists⟩
 
 end AntHighway

@@ -30,6 +30,7 @@ def dir : Fin 4 → Cell
 
 /-- A rule: one letter per colour, `true` = R, `false` = L. Colour `c` reads letter `c mod n`. -/
 structure Rule where
+  /-- The letters, one per colour: `true` = R, `false` = L. -/
   turns : List Bool
   ne : turns ≠ []
 
@@ -54,8 +55,11 @@ def turnHead (r : Bool) (h : Fin 4) : Fin 4 := if r then h + 1 else h - 1
 /-- A real ant: the colour of every cell, where the ant stands, and where it faces.
 Colours are natural numbers read modulo the rule's length; a visit adds one. -/
 structure State where
+  /-- The colour of every cell (read modulo the rule's length). -/
   grid : Cell → ℕ
+  /-- The cell the ant stands on. -/
   pos : Cell
+  /-- The way the ant faces: `0` up, `1` right, `2` down, `3` left. -/
   head : Fin 4
 
 /-- One step: read the colour under the ant, turn by that letter, add one to the colour,
