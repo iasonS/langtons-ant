@@ -1,10 +1,10 @@
 # CLAUDE.md: langtons-ant
 
-Contents: [Layout](#layout) · [What it is](#what-it-is) · [Rules](#rules) · [Checking](#checking) · [Git](#git)
+Contents: [Layout](#layout) · [What it is](#what-it-is) · [Rules](#rules) · [Checking](#checking) · [highway-104](#highway-104) · [Git](#git)
 
 ## Layout
 
-A Cargo workspace. No web version: the original page (`index.html`) was removed on 2026-11-25
+A Cargo workspace, plus `highway-104/` (a Lean 4 project, outside the workspace). No web version: the original page (`index.html`) was removed on 2026-11-25
 (in git history at `8cb1e5c`). The Rust is the only source.
 
 | Path | What |
@@ -14,6 +14,7 @@ A Cargo workspace. No web version: the original page (`index.html`) was removed 
 | `crates/ant-core/tests/data/*.jsonl.gz` | Fixtures recorded from the original page. Frozen. |
 | `docs/*.drawio.svg` | README diagrams. Editable in draw.io (`~/Applications/drawio/squashfs-root/drawio --no-sandbox -x -f svg -e -o OUT IN`). |
 | `shots/rust-*.png` | The three checked screenshots. |
+| `highway-104/` | The period-104 theorem: Lean proof, SAT certification, written argument. See [highway-104](#highway-104). |
 
 - Run: `cargo run --release -p atlas`. Flags: `--demo [N[,RULE]]` (every ant at N steps, default 60,000, paused; then RULE as the first panel), `--shot FILE.png` (with `--demo`: one 1600x900 picture, drawn offscreen with `egui_kittest`, no window), `--selftest-seconds N` (run N s, print the clock and the first 8 ants, exit).
 - Checks: `cargo test --release` (about 50 s). Speed: `cargo run --release -p ant-core --example speed`. Before a commit: `cargo fmt`, `cargo clippy --all-targets`.
@@ -66,8 +67,28 @@ What the ant-core tests hold (`crates/ant-core/tests/`):
 
 The atlas tests (`cargo test --release -p atlas`) hold the picture rules: the half-second rule, the words of each state, typed rules (`LLRR` even-run at step 0, `RLR` not; `RRLRRLLRLR` a copy of `RRL`, `RRLRRR` not), `frame_ms`, the fake-highway limits.
 
+## highway-104
+
+The period-104 theorem: rule RL from any finite picture has no highway of period below 104, and
+only the classic one at 104. Front page `highway-104/README.md`; written argument `highway-104/PROOF.md`.
+
+| Path | What |
+|---|---|
+| `highway-104/lean` | Lake project, Lean 4 v4.36.0 + Mathlib v4.36.0 (elan in `~/.elan/bin`, not on PATH). Library `AntHighway`, exe `emit`, `Check.lean` prints the axioms. |
+| `highway-104/lean/AntHighway/{Defs,Normal,Cnf,Known,Cert,Statements}.lean` | FROZEN definitions and statements. The claim rests on them; never edit. |
+| `highway-104/lean/AntHighway/*.lean` (the rest) | The proof. `Main.lean`: `main_theorem : (CertFacts → NoHighwayBelow104 ∧ Highway104IsClassic) ∧ ClassicExists`. |
+| `highway-104/sat` | `cert_driver.py` (per case: emit, CaDiCaL LRAT, cake_lpr), `results/cert.tsv` (sha256 of every checked file and proof), `tests/` (encoder = `programs/core.py` up to renaming). |
+| `highway-104/programs` | The two earlier Python encoders (22 Nov 2026). |
+| `highway-104/evidence/` | Not in git: kept proofs `proofs/*.lrat.zst` (5.5 GB) and the earlier runs `history/`. |
+
+- Build: `cd highway-104/lean && lake exe cache get && lake build`, then `lake env lean Check.lean`: only `propext`, `Classical.choice`, `Quot.sound`.
+- No `sorry`, `native_decide`, `implemented_by`, `extern`, `unsafe` or `axiom` anywhere in `AntHighway`.
+- After ANY change to `Encode.lean`, `Cert.lean`, `Known.lean` or `Normal.lean`: re-run `sat/cert_driver.py` into a fresh `cert.tsv`. The checked text is tied to the code only by the sha256 column.
+- cake_lpr exits 0 even when it rejects: only stdout `s VERIFIED UNSAT` counts.
+- Local tools, not in git: `~/tools/sat/` (cadical 3.1.0, kissat 4.0.4, cake_lpr commit 033aad5), passed by the env vars `CADICAL`, `CAKE_LPR`, `KISSAT`. CaDiCaL 3.1.0 prints incomplete models: use kissat when a model is needed.
+
 ## Git
 
 Real-name account `iasonS`, its no-reply address (see the Git Rules in `~/CLAUDE.md`).
 Feature branch and pull request for every change.
-Nothing here mentions any other account or repo.
+Nothing here mentions any other account or repo of the owner (citations of other people's published work in `highway-104/` are fine).

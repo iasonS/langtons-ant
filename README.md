@@ -9,6 +9,11 @@
 
 ![28 ants after 60,000 steps](shots/rust-demo.png)
 
+> [!NOTE]
+> **A theorem about the classic ant.** It never settles into a highway shorter than 104 steps,
+> and at 104 steps the classic highway is the only one. Lean 4 checks the proof, and a verified
+> checker checks its 12,753 SAT problems. See [`highway-104/`](highway-104/README.md).
+
 ## Contents
 
 - [Run it](#run-it)
@@ -16,6 +21,7 @@
 - [The same ant](#the-same-ant)
 - [Code](#code)
 - [Tests](#tests)
+- [No highway shorter than 104](highway-104/README.md)
 
 ## Run it
 

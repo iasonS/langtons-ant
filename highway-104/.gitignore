@@ -1,0 +1,9 @@
+lean/.lake/
+*.cnf
+*.lrat
+*.blrat
+__pycache__/
+evidence/
+sat/tests/__pycache__/
+sat/work/
+programs/tmp/
