@@ -3,8 +3,16 @@
 **Langton's ant never settles into a highway shorter than 104 steps.
 At 104 steps there is only one: the classic highway.**
 
-This folder holds the proof. Lean 4 checks the argument.
+This folder holds a proof. Lean 4 checks the argument.
 A verified checker, cake_lpr, checks the 12,753 SAT problems the argument leaves.
+
+> [!IMPORTANT]
+> **Not the first proof.** imfinn published a Lean proof of the same theorem on 29 November 2026:
+> [langton-two-black, release shortest-highway-v0.1.0](https://github.com/imfinn/langton-two-black/releases/tag/shortest-highway-v0.1.0).
+> This folder is a second, independent proof by a different road:
+> Lean proves the reduction, and a verified SAT-proof checker settles the cases.
+> imfinn's [literature report](https://github.com/imfinn/langton-two-black/blob/4caa3b50cad72aeca8d39ed7b7b0dfca1650a6d0/shortest_highway/LITERATURE.md)
+> lists the earlier partial results.
 
 ## Contents
 
@@ -160,15 +168,18 @@ Details: [`sat/results/SUMMARY.md`](sat/results/SUMMARY.md).
 
 | Work | What it shows |
 |---|---|
+| imfinn, *Kernel-checked shortest highway v0.1.0*, [langton-two-black](https://github.com/imfinn/langton-two-black/releases/tag/shortest-highway-v0.1.0), 29 November 2026 | The same theorem, proved in Lean: no period below 104, and only the classic highway at 104. Lean's kernel checks a census of 1,986,469 boundary states (4 h 24 min). Published first. |
+| Aether-254, [langtonsant](https://github.com/Aether-254/langtonsant) (Lean), November 2026 | Lean proofs that the empty-grid ant enters the classic highway, that no highway moves one cell in each direction per period (after Hao Ke), and that no highway has a period up to 13. |
+| Hao Ke, [langtons-ant-core](https://github.com/kehao95/langtons-ant-core), October 2026 | Theorem D.1: for every finite picture and every period, no highway moves one cell in each direction. |
 | Atharva Jillhewar, *Finite-Support Periodic Highways of Langton's Ant: Necessary Conditions, Transverse Exclusions, and Exact Search*, Zenodo v1.3, 31 July 2026, [doi:10.5281/zenodo.21716510](https://doi.org/10.5281/zenodo.21716510) | No highway of period 48 or less, by exact search. It says periods 50 to 102 are not addressed, and lists "is the classic highway the only one at 104" as open. Its finite test for "is this word a highway" is the same idea as our reduction. |
 | CrazyDubya, pull request 17 of [CrazyDubya/projects](https://github.com/CrazyDubya/projects/pull/17), merged 20 September 2026 | A SAT catalogue of highways up to period 104 that fit in a 9×9 box: exactly one. |
 | L. A. Bunimovich and S. E. Troubetzkoy, 1992 | The ant's path is never bounded. |
 | D. Gale, J. Propp, S. Sutherland and S. Troubetzkoy, "Further travels with my ant", 1995 | Rules whose runs of letters all have even length never build a highway. |
 
-Not found in the sources we searched:
-no highway with any period from 50 to 102, the classic highway as the only one at 104 with no box limit,
-and a machine-checked proof of either.
-A fresh search for newer work is running; this section will be updated.
+The theorem itself is not new: imfinn published it first.
+What this folder adds is a second proof by another road: Lean for the reduction to SAT problems,
+and the verified checker cake_lpr for the problems.
+We did not find that road for this question in the sources we searched.
 
 ## Limits
 

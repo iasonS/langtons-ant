@@ -11,8 +11,9 @@
 
 > [!NOTE]
 > **A theorem about the classic ant.** It never settles into a highway shorter than 104 steps,
-> and at 104 steps the classic highway is the only one. Lean 4 checks the proof, and a verified
-> checker checks its 12,753 SAT problems. See [`highway-104/`](highway-104/README.md).
+> and at 104 steps the classic highway is the only one. [`highway-104/`](highway-104/README.md)
+> holds an independent proof: Lean 4 checks the argument, and a verified checker checks its
+> 12,753 SAT problems. The first published proof is imfinn's (29 November 2026).
 
 ## Contents
 
