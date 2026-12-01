@@ -1,0 +1,12 @@
+lean/.lake/
+*.cnf
+*.lrat
+*.blrat
+__pycache__/
+evidence/
+sat/tests/__pycache__/
+sat/work/
+programs/tmp/
+programs/dfs/dfs
+programs/dfs/tmp_*.txt
+programs/dfs/dfs50.out
